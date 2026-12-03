@@ -10,6 +10,7 @@ from forgetcheck.contracts import ReleaseDecision, RequestStatus, RequestType, V
 from forgetcheck.db.repo import connect, kv_get, kv_set
 from forgetcheck.governance import gate
 from forgetcheck.governance.requests import create_request
+from forgetcheck.governance import rollback
 from forgetcheck.governance.rollback import contain, quarantine_adapter
 from forgetcheck.remediation.import_bundle import import_bundle
 from forgetcheck.verifier.data import get_version
@@ -75,29 +76,6 @@ def test_continue_only_records_containment(removal):
     assert kv_get(con, "active_version") == "FIX-v1"
     event = containment_event(con, request_id)
     assert (event["action"], event["reason"]) == ("continue", "monitor during review")
-
-
-def test_rollback_without_n6_is_audited_and_leaves_model_in_place(removal, monkeypatch):
-    con, request_id = removal
-    from forgetcheck.governance import rollback
-
-    real_selector = rollback.safe_rollback_target
-    calls = []
-
-    def track_selector(db):
-        calls.append(db)
-        return real_selector(db)
-
-    monkeypatch.setattr(rollback, "safe_rollback_target", track_selector)
-    with pytest.raises(NotImplementedError):
-        contain(con, request_id, "rollback", "candidate failed")
-    assert calls == [con]
-    assert kv_get(con, "active_version") == "FIX-v1"
-    assert adapter_status(con, "FIX-B-v1") == "ok"
-    event = containment_event(con, request_id)
-    assert (event["action"], event["reason"], event["outcome"]) == (
-        "rollback", "candidate failed", "unavailable",
-    )
 
 
 def test_exact_retrain_activates_candidate_and_excludes_target(removal):
@@ -182,3 +160,60 @@ def test_decide_uses_yaml_mapping_instead_of_verdict_release_field(removal):
     con, request_id = removal
     _, verdict = verify(con, request_id, "FIX-v2-over")
     assert gate.decide(verdict.model_copy(update={"release": ReleaseDecision.approve})) == ReleaseDecision.block
+
+
+def set_version_history(con, version_id, status, created_at):
+    version = get_version(con, version_id).model_copy(update={"status": status})
+    con.execute(
+        "UPDATE model_versions SET status = ?, json = ?, created_at = ? WHERE version_id = ?",
+        (status.value, version.model_dump_json(), created_at, version_id),
+    )
+
+
+@pytest.fixture
+def rollback_history(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-exact")
+    gate.apply_decision(con, request_id, verdict)
+    # Represent a history with an older safe release and a current unsafe version.
+    set_version_history(con, "FIX-base", VersionStatus.retired, "2026-01-01T00:00:00+00:00")
+    set_version_history(con, "FIX-v2-exact", VersionStatus.retired, "2026-01-03T00:00:00+00:00")
+    set_version_history(con, "FIX-v1", VersionStatus.active, "2026-01-04T00:00:00+00:00")
+    set_version_history(con, "FIX-v2-over", VersionStatus.candidate, "2026-01-05T00:00:00+00:00")
+    kv_set(con, "active_version", "FIX-v1")
+    con.commit()
+    return con, request_id
+
+
+def test_rollback_selects_newest_safe_released_version(rollback_history):
+    con, _ = rollback_history
+    assert rollback.safe_rollback_target(con) == "FIX-v2-exact"
+    quarantine_adapter(con, "FIX-B-v2", "unavailable")
+    assert rollback.safe_rollback_target(con) == "FIX-base"
+
+
+def test_containment_rolls_back_and_audits_selected_version(rollback_history):
+    con, request_id = rollback_history
+    contain(con, request_id, "rollback", "unsafe active version")
+    assert kv_get(con, "active_version") == "FIX-v2-exact"
+    assert get_version(con, "FIX-v1").status == VersionStatus.retired
+    assert get_version(con, "FIX-v2-exact").status == VersionStatus.active
+    event = containment_event(con, request_id)
+    assert event["action"] == "rollback"
+    assert event["reason"] == "unsafe active version"
+    assert event["rollback_target"] == "FIX-v2-exact"
+
+
+def test_no_safe_rollback_quarantines_instead_of_activating(rollback_history):
+    con, request_id = rollback_history
+    set_version_history(con, "FIX-base", VersionStatus.quarantined, "2026-01-01T00:00:00+00:00")
+    quarantine_adapter(con, "FIX-B-v2", "unavailable")
+    assert rollback.safe_rollback_target(con) is None
+    contain(con, request_id, "rollback", "no safe release")
+    assert adapter_status(con, "FIX-B-v1") == "quarantined"
+    assert get_version(con, "FIX-v1").status == VersionStatus.quarantined
+    assert kv_get(con, "active_version") is None
+    event = containment_event(con, request_id)
+    assert event["rollback_target"] is None
+    assert event["outcome"] == "quarantined"
+    assert event["reason"] == "no safe release"

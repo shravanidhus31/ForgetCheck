@@ -141,3 +141,12 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Approved REMOVE writes and audits exclusions in the same transaction as activation. Repeated exclusions keep their original entry. Safe rollback selection and execution remain N6 work.
 - Full suite passed: 64 tests. In-memory copies of dev.db confirmed exact retrain approval, over-changed and partial M-Lite blocks, and a never-trained hold without modifying dev.db.
 - Next: N5 review before committing it or starting N6.
+
+## 2026-12-04 — N6 safe rollback (Niyati)
+- Checked PAPER_CHECK.md section 2 and Porter Box 1 for rollback capability and the project rule to screen training manifests against all exclusions.
+- Added three FIXTURE cases before changing the service. All three initially failed at the N6 stub; the other eleven gate and containment cases passed.
+- Implemented newest-first selection by stored creation time from active and retired releases, using the existing training membership lookup and rejecting quarantined or untraceable adapters. The selector returns None if no safe release exists.
+- Completed rollback containment. Selection and activation are in one transaction. When there is no safe target, containment quarantines affected adapters and the current version, clears the active pointer, and logs the outcome and reason.
+- Full suite: 66 passed. Fixture coverage confirms FIX-v1 is skipped after exclusion, the newest safe release is restored, and an unavailable safe release leads to quarantine.
+- N5 already writes and audits exclusions. N8 still has the combined acceptance check that record_status says withdrawn immediately after approval.
+- Next: N6 review before committing it or starting N7.
