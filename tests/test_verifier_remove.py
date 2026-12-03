@@ -127,3 +127,18 @@ def test_reference_count_ignores_the_base_model(con):
     add_request(con, "FC-001", [TARGET])
     ev, _ = verify(con, "FC-001", "FIX-v2-exact")
     assert "FIX-base" not in ev.raw["references"]
+
+
+def test_utility_uses_only_the_target_site(con):
+    """A version that also holds other sites' adapters must not mix their patients into the utility check."""
+    add_request(con, "FC-001", [TARGET])
+    con.execute("INSERT INTO manifests (manifest_id, site) VALUES ('FIX-mA', 'A')")
+    con.execute("INSERT INTO manifest_items VALUES ('FIX-mA', 'FIXTURE-018')")     # a heldout case, as site A
+    con.execute("INSERT INTO adapters (adapter_id, site, manifest_id) VALUES ('FIX-A-v1', 'A', 'FIX-mA')")
+    import json as _json
+    row = con.execute("SELECT json FROM model_versions WHERE version_id = 'FIX-v1'").fetchone()
+    mv = _json.loads(row["json"]); mv["adapters"]["A"] = "FIX-A-v1"
+    con.execute("UPDATE model_versions SET json = ? WHERE version_id = 'FIX-v1'", (_json.dumps(mv),))
+    con.commit()
+    ev, vd = verify(con, "FC-001", "FIX-v2-exact")
+    assert ev.raw["n_retained"] == 7 and vd.verdict.value == "FORGOTTEN"

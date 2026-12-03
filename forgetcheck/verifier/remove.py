@@ -177,7 +177,7 @@ def check_remove(con, req: Request, candidate: ModelVersion, rules) -> tuple[lis
         add("decoys", Layer.weights, NA, "no decoy scores in this bundle", prov=prov)
 
     # utility: retained same-site patients
-    retained = sorted(trained - set(targets))
+    retained = sorted(D.same_site_case_uids(con, original, targets) - set(targets))   # the target's own site only
     retained = [u for u in retained if u in s_cand and all(u in S[k] for k in S)]
     if retained:
         u_c = mean_over(s_cand, retained)

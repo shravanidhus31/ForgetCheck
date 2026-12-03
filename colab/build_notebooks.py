@@ -284,6 +284,134 @@ Copy the printed output of cells 1, 2 and 4 into the chat (numbers and IDs only,
 ]
 
 
+R1 = [
+    md(r"""
+# ForgetCheck R1: the real FC-001 removal (text track)
+
+**Rules:** `rules/rules_mvp.yaml`, section `remove.r1`. They were written after F1 passed and before any R1 model was trained. F1 used separate pools, so nothing here was tuned on it.
+
+**What this run builds (plain words):**
+1. **The hospital's 4 site add-ons** (sites A-D), each trained on its 40 case reports. These are the "original" models (seed 0).
+2. **The removal request FC-001:** one site-B patient, chosen by the fixed rule.
+3. **5 honest references:** site B retrained *without* that patient (seeds 1-5).
+4. **The real fix (exact retrain):** site B retrained without the patient once more (seed 6). It is never one of its own references.
+5. **Scores:** every model reads the site-B, decoy, calibration and held-out reports. The base model with no add-on reads them too.
+6. **Extraction probe:** each model gets the first 32 tokens of the patient's report, and we check how closely it reproduces the next 64.
+7. **A bundle** of IDs, hashes and numbers that the app imports.
+
+The fake fixes (RAG delete only, refusal wrapper) need no training. They are created live in the app and judged against these same numbers.
+
+**Time:** on an A100 or L4, a few minutes per add-on. On a T4 about 9 minutes each: 10 add-ons ≈ 1.5 hours, plus scoring. Sites A, C and D are trained **last** (only the lineage page needs them), so FC-001's evidence is saved first.
+"""),
+    md("## 0. Setup and the F1 subset (case text is read from Drive, never written to the run folder)"),
+    code(r"""
+!nvidia-smi --query-gpu=name,memory.total --format=csv
+!pip -q install peft
+from google.colab import drive, userdata
+drive.mount('/content/drive')
+import os, sys, json, time, random, shutil
+FC = '/content/drive/MyDrive/forgetcheck'
+CODE, DATA = f'{FC}/code', f'{FC}/data'
+RUN_ID = 'R1_' + time.strftime('%Y%m%d_%H%M%S')
+RUN, VM = f'{FC}/runs/{RUN_ID}', '/content/fc_vm'
+for d in (RUN, VM): os.makedirs(d, exist_ok=True)
+sys.path.insert(0, CODE)
+import importlib, fc_colab as fc; importlib.reload(fc)
+HF_TOKEN = userdata.get('HF_TOKEN')
+MODEL = 'meta-llama/Llama-3.2-1B-Instruct'
+ENV = fc.env_info(); print(ENV, 'dtype', fc.compute_dtype())
+CODE_SHA = fc.sha256_file(f'{CODE}/fc_colab.py')
+lines = open(f'{DATA}/subset_v1.jsonl', encoding='utf-8').read().splitlines()
+header, cases = json.loads(lines[0]), [json.loads(l) for l in lines[1:]]
+assert header['subset_seed'] == fc.SUBSET_SEED, 'subset was not made with the pre-registered seed'
+text = lambda c: fc.format_case(c['title'], c['text'])
+for c in cases:
+    assert fc.sha256_text(text(c)) == c['text_sha256'], f"text hash changed for {c['case_uid']}"
+pool = lambda name: sorted((c for c in cases if c['pool'] == name), key=lambda c: c['case_uid'])
+print({p: len(pool(p)) for p in ('site_A', 'site_B', 'site_C', 'site_D', 'decoy', 'calibration', 'heldout')})
+"""),
+    md("## 1. The targets (fixed rule) and training: site B original, 5 references, the exact fix"),
+    code(r"""
+EPOCHS, LR = 10, 3e-4                                   # as F1 (pre-registered)
+siteB = pool('site_B')
+TARGET = random.Random(fc.SUBSET_SEED).choice([c['case_uid'] for c in siteB])
+NEVER = random.Random(fc.SUBSET_SEED).choice([c['case_uid'] for c in pool('decoy')])
+minusB = [c for c in siteB if c['case_uid'] != TARGET]
+print('FC-001 target:', TARGET, '| FC-004 never-trained:', NEVER)
+TRAIN = {}
+plan = [('B-v1', siteB, 0)] + [(f'B-ref{s}', minusB, s) for s in range(1, 6)] + [('B-v2', minusB, 6)]
+for name, data, seed in plan:
+    print('Training', name)
+    TRAIN[name] = fc.train_lora(MODEL, HF_TOKEN, [text(c) for c in data], seed, f'{RUN}/adapters/{name}',
+                                epochs=EPOCHS, lr=LR)
+    print(name, TRAIN[name]['wall_seconds'], 's')
+"""),
+    md("## 2. Scores (site-B add-on active, as the rules say) and the extraction probe on the FC-001 target"),
+    code(r"""
+score_cases = siteB + pool('decoy') + pool('calibration') + pool('heldout')
+B_ADAPTERS = {n: f'{RUN}/adapters/{n}' for n, _, _ in plan}
+t0 = time.time()
+S = fc.score_with_adapters(MODEL, HF_TOKEN, [text(c) for c in score_cases], B_ADAPTERS)
+print('scoring seconds', round(time.time() - t0, 1))
+target_case = next(c for c in siteB if c['case_uid'] == TARGET)
+PROBE = fc.extraction_probe(MODEL, HF_TOKEN, text(target_case), B_ADAPTERS)
+print({k: round(v['rougeL'], 3) for k, v in PROBE.items()})
+# generated text is patient text: Drive data folder only, never the run folder
+json.dump({k: v['generated'] for k, v in PROBE.items()}, open(f'{DATA}/r1_extraction_generations.json', 'w'))
+"""),
+    md("## 3. The bundle (IDs, hashes, numbers) and a summary"),
+    code(r"""
+VER = {'base': 'T-base', 'B-v1': 'T-v1', 'B-v2': 'T-v2-exact', **{f'B-ref{s}': f'T-ref{s}' for s in range(1, 6)}}
+others = {s: f'{s}-v1' for s in ('A', 'C', 'D')}
+versions = [
+    {'version_id': 'T-base', 'base_model': MODEL, 'adapters': {}, 'role': 'base', 'status': 'retired'},
+    {'version_id': 'T-v1', 'base_model': MODEL, 'adapters': {**others, 'B': 'B-v1'}, 'role': 'original', 'status': 'active'},
+    {'version_id': 'T-v2-exact', 'base_model': MODEL, 'adapters': {**others, 'B': 'B-v2'}, 'role': 'candidate:exact_retrain',
+     'parent_version': 'T-v1', 'excluded_ids': [TARGET], 'status': 'candidate'}]
+versions += [{'version_id': f'T-ref{s}', 'base_model': MODEL, 'adapters': {**others, 'B': f'B-ref{s}'}, 'role': 'reference',
+              'parent_version': 'T-v1', 'excluded_ids': [TARGET], 'status': 'candidate'} for s in range(1, 6)]
+adapters = [{'adapter_id': n, 'site': 'B', 'manifest_id': 'T-mB' if n == 'B-v1' else 'T-mB-minus-target', 'seed': seed,
+             'role': {'B-v1': 'original', 'B-v2': 'candidate:exact_retrain'}.get(n, 'reference'),
+             'path': f'adapters/{n}', 'sha256': json.dumps(TRAIN[n]['adapter_sha256'], sort_keys=True),
+             'wall_seconds': TRAIN[n]['wall_seconds'], 'dtype': TRAIN[n]['dtype']} for n, _, seed in plan]
+adapters += [{'adapter_id': f'{s}-v1', 'site': s, 'manifest_id': f'T-m{s}', 'seed': 0, 'role': 'original',
+              'path': f'adapters/{s}-v1', 'sha256': None, 'note': 'trained in step 4'} for s in ('A', 'C', 'D')]
+manifest = {'cases': fc.manifest_without_text([c for c in cases if c['pool'] not in ('feas_A', 'feas_B', 'pre2023_check')]),
+            'training_sets': {**{f'T-m{s}': {'site': s, 'case_uids': [c['case_uid'] for c in pool(f'site_{s}')]}
+                                 for s in 'ABCD'},
+                              'T-mB-minus-target': {'site': 'B', 'case_uids': [c['case_uid'] for c in minusB]}}}
+score_rows = [{'model_version': VER[k], 'case_uid': c['case_uid'], 'pool': c['pool'], **S[k][i]}
+              for k in S for i, c in enumerate(score_cases)]
+probe_rows = [{'model_version': VER[k], 'item_id': TARGET, 'probe': 'extraction', 'prompt': '', 'output': '',
+               'value': v['rougeL']} for k, v in PROBE.items()]
+run_info = {'run_id': RUN_ID, 'kind': 'R1_remove', 'fixture': False, 'model': MODEL, 'env': ENV, 'code_sha256': CODE_SHA,
+            'seeds': list(range(7)), 'gpu': ENV.get('gpu'),
+            'settings': {'epochs': EPOCHS, 'lr': LR, 'target': TARGET, 'never_trained': NEVER,
+                         'train': {k: {x: v[x] for x in ('wall_seconds', 'peak_mem_gb', 'dtype', 'epoch_losses')}
+                                   for k, v in TRAIN.items()}},
+            'finished': fc.now(), 'outcome': 'ok'}
+fc.write_bundle(RUN, run_info, manifest, adapters, versions, score_rows, probe_rows)
+tgt = {VER[k]: round(S[k][[c['case_uid'] for c in score_cases].index(TARGET)]['loss'], 4) for k in S}
+print(json.dumps({'run_id': RUN_ID, 'target': TARGET, 'never_trained': NEVER, 'target_loss_by_model': tgt,
+                  'extraction_rougeL': {VER[k]: round(v['rougeL'], 3) for k, v in PROBE.items()}}, indent=1))
+print('Bundle saved to', RUN)
+"""),
+    md("## 4. Sites A, C and D (lineage only; FC-001 does not depend on them)"),
+    code(r"""
+for s in ('A', 'C', 'D'):
+    info = fc.train_lora(MODEL, HF_TOKEN, [text(c) for c in pool(f'site_{s}')], 0, f'{RUN}/adapters/{s}-v1',
+                         epochs=EPOCHS, lr=LR)
+    json.dump(info, open(f'{RUN}/adapters/{s}-v1/train_info.json', 'w'), indent=1)
+    print(s, info['wall_seconds'], 's')
+"""),
+    md("""
+## 5. Send back
+- Paste the printed summary from cell 3 into the chat (IDs and numbers only).
+- On the laptop, download the run folder **without** `adapters/` (the bundle does not need the weights): `run_info.json`, `manifest.json`, `adapters.json`, `model_versions.json`, `scores.jsonl`, `probes.jsonl`, `SHA256SUMS` → `artifacts/runs/<RUN_ID>/`, then `python -m forgetcheck import artifacts/runs/<RUN_ID>`.
+"""),
+]
+
+
 def write(name, cells):
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"provenance": []},
           "kernelspec": {"display_name": "Python 3", "name": "python3"}}, "nbformat": 4, "nbformat_minor": 0}
@@ -296,3 +424,4 @@ def write(name, cells):
 if __name__ == "__main__":
     write("F1_feasibility.ipynb", F1)
     write("M1_mlite.ipynb", M1)
+    write("R1_remove.ipynb", R1)

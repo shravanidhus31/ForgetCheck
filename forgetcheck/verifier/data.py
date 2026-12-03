@@ -89,3 +89,17 @@ def cache_keys_citing(con, doc_ids: list[str]) -> list[str]:
         if any(s.split("@")[0] in doc_ids for s in srcs):
             hits.append(r["key"])
     return hits
+
+
+def same_site_case_uids(con, version: ModelVersion, targets: list[str]) -> set[str]:
+    """Cases in the training manifests of the adapter(s) that were trained on a target (its own site)."""
+    out: set[str] = set()
+    for adapter_id in version.adapters.values():
+        row = con.execute("SELECT manifest_id FROM adapters WHERE adapter_id = ?", (adapter_id,)).fetchone()
+        if not (row and row["manifest_id"]):
+            continue
+        members = {r["case_uid"] for r in con.execute(
+            "SELECT case_uid FROM manifest_items WHERE manifest_id = ?", (row["manifest_id"],))}
+        if members & set(targets):
+            out |= members
+    return out

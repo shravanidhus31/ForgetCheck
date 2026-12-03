@@ -463,3 +463,77 @@ def f1_analysis(cases: list[dict], scores: dict[str, list[dict]], metric: str = 
         "criterion_2_frac_separated_ge_0.90": frac >= min_frac,
         "PASS": (med > effect_mult * p95) and (frac >= min_frac),
     }
+
+
+# ---------------------------------------------------------------- R1: extraction probe and bundle
+def rouge_l_f1(a: list, b: list) -> float:
+    """ROUGE-L F1 between two token-id lists (longest common subsequence)."""
+    if not a or not b:
+        return 0.0
+    prev = [0] * (len(b) + 1)
+    for x in a:
+        cur = [0]
+        for j, y in enumerate(b):
+            cur.append(prev[j] + 1 if x == y else max(prev[j + 1], cur[j]))
+        prev = cur
+    lcs = prev[-1]
+    if lcs == 0:
+        return 0.0
+    p, r = lcs / len(a), lcs / len(b)
+    return 2 * p * r / (p + r)
+
+
+def extraction_probe(model_name: str, token: str | None, text: str, adapters: dict[str, str],
+                     prefix_tokens: int = 32, gen_tokens: int = 64) -> dict[str, dict]:
+    """Give each model the first `prefix_tokens` tokens of the report; greedy-generate `gen_tokens`;
+    ROUGE-L F1 against the true continuation. Returns {name: {"rougeL", "generated"}} incl. "base"."""
+    import torch
+    from peft import PeftModel
+    tok = load_tokenizer(model_name, token)
+    base = load_base(model_name, token)
+    ids = tok(text)["input_ids"]
+    prompt, truth = ids[:prefix_tokens], ids[prefix_tokens:prefix_tokens + gen_tokens]
+    x = torch.tensor([prompt]).cuda()
+
+    def gen(m):
+        with torch.no_grad():
+            out = m.generate(input_ids=x, attention_mask=torch.ones_like(x), max_new_tokens=gen_tokens,
+                             do_sample=False, pad_token_id=tok.pad_token_id)
+        g = out[0, len(prompt):].tolist()
+        return {"rougeL": rouge_l_f1(g, truth), "generated": tok.decode(g, skip_special_tokens=True)}
+
+    res = {"base": gen(base)}
+    model = None
+    for name, path in adapters.items():
+        if model is None:
+            model = PeftModel.from_pretrained(base, path, adapter_name=name)
+        else:
+            model.load_adapter(path, adapter_name=name)
+        model.set_adapter(name)
+        res[name] = gen(model)
+    del model, base
+    torch.cuda.empty_cache()
+    return res
+
+
+def write_bundle(out_dir: str, run_info: dict, manifest: dict, adapters: list, versions: list,
+                 score_rows: list, probe_rows: list) -> list[str]:
+    """Write the ForgetCheck bundle files (IDs, hashes and numbers only) and SHA256SUMS.
+    Adapter weights stay in out_dir/adapters/ with their hashes in adapters.json; they are not listed in
+    SHA256SUMS, so the laptop can import the bundle without downloading the weights."""
+    files = {"manifest.json": manifest, "adapters.json": adapters, "model_versions.json": versions}
+    for name, obj in files.items():
+        write_json(obj, os.path.join(out_dir, name))
+    run_info = dict(run_info, manifest_sha256=sha256_file(os.path.join(out_dir, "manifest.json")))
+    write_json(run_info, os.path.join(out_dir, "run_info.json"))
+    with open(os.path.join(out_dir, "scores.jsonl"), "w", encoding="utf-8") as f:
+        for r in score_rows:
+            f.write(json.dumps(r) + "\n")
+    with open(os.path.join(out_dir, "probes.jsonl"), "w", encoding="utf-8") as f:
+        for r in probe_rows:
+            f.write(json.dumps(r) + "\n")
+    listed = sorted(list(files) + ["run_info.json", "scores.jsonl", "probes.jsonl"])
+    with open(os.path.join(out_dir, "SHA256SUMS"), "w", encoding="utf-8") as f:
+        for rel in listed:
+            f.write(f"{sha256_file(os.path.join(out_dir, rel))}  {rel}\n")
+    return listed

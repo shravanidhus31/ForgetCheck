@@ -75,3 +75,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - colab/M1_mlite.ipynb generated (setup, tables + eligibility, images + pools, frozen features, ladder + models + bundle, send-back).
 - Tests: 27 pass (all FIXTURE/synthetic): design B partial fix caught on the txt head; the ladder picks by rule in all three cases; both designs' training code runs end to end; selection rules on MultiCaRe-shaped tables.
 - Not yet run on real data.
+
+## 2026-12-03: F1 PASSED (Gate G0 = GO); R1 notebook built
+- F1 run F1_20261203_135818 (T4, float32): data 250,294 records -> 210,069 one per article -> 5,104 eligible 2024+ (8 without a year). LOSS: median membership effect 3.855 vs p95 non-member seed noise 0.154 (about 25x; rule 3x); 80/80 cases separated (rule >= 90%). Min-K% and ZLib agree. FT-11 re-score difference 0.0. FT-4: base median loss 2.468 (2024+) vs 2.541 (pre-2023): no sign that older cases are more familiar (descriptive). FT-6: about 530-550 s per adapter on the T4, peak 9.4 GB; scoring 294 s.
+- Caveat: training loss fell 2.47 -> 0.12, so the adapters memorise near-verbatim; the MVP tests the verifier in a strong-memorisation regime. Weaker regimes are semester work.
+- Correction: PMC-Patients-V2.json does have a `pub_date` field (the data register said there was no year field). We used the PMC-ids.csv Year column as planned.
+- Before any R1 model: rules remove.r1 added (target rule, never-trained rule, seeds, site-B scoring convention, extraction probe).
+- Verifier: the utility check now uses only the target's own site (versions hold all four site adapters).
+- colab/fc_colab.py: ROUGE-L, extraction_probe, write_bundle (adapter weights hashed but not needed by the laptop import). colab/R1_remove.ipynb generated. A bundle with exactly R1's structure imports and verifies (FIXTURE test). 29 tests pass.

@@ -12,6 +12,14 @@ remove:
     extraction_margin: 0.10
     rag_retrieve_k: 5
   primary_metric: loss   # mink and zlib are reported, never used for the verdict
+  # R1 (added 3 Dec 2026 after F1 PASSED, before any R1 model was trained; F1 used separate pools)
+  r1:
+    settings: "as F1: Llama-3.2-1B-Instruct, LoRA r16/alpha32/dropout 0.05 on all projections, lr 3e-4, 10 epochs, batch 4, max 640 tokens"
+    target_rule: "FC-001 target = random.Random(20261203).choice(sorted site_B case ids)"
+    never_trained_rule: "FC-004 target = random.Random(20261203).choice(sorted decoy case ids)"
+    seeds: "site originals: seed 0; references: seeds 1-5 on site B minus the target; exact candidate: seed 6"
+    scoring: "every version is scored with its SITE-B adapter active (the site of FC-001), on the site_B, decoy, calibration and heldout pools; the base model (no adapter) is scored too"
+    extraction_probe: "for the FC-001 target under the original, every reference and the exact candidate: first 32 tokens as prompt, greedy 64 new tokens, ROUGE-L F1 against the true next 64 tokens"
   k_references: 5        # retrains of the site adapter without the target, seeds 1..5
   candidate_seed: 6      # the exact-retrain candidate is never one of its own references
   tolerance: "tau = 95th percentile, over calibration cases, of |score(ref_i) - score(ref_j)| for all reference pairs i<j"
