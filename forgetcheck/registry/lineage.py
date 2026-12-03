@@ -1,7 +1,7 @@
 """Registries and lineage. Owner: Niyati. Keep these signatures (plan section 11.2)."""
 from __future__ import annotations
 
-from forgetcheck.contracts import Lineage, Pool
+from forgetcheck.contracts import Lineage, Pool, Provenance
 from forgetcheck.verifier.data import all_versions, cache_keys_citing, get_version, trained_case_uids
 
 
@@ -11,10 +11,8 @@ def was_trained(con, case_uid: str, version_id: str) -> bool:
     return case_uid in trained_case_uids(con, get_version(con, version_id))
 
 
-def lineage(con, target_id: str) -> Lineage:
-    """Everything the target touches: sites, manifests, adapters, model versions, RAG docs, cache keys.
-    in_training = target is in at least one manifest. Read-only queries; no writes."""
-    rows = con.execute(
+def _training_rows(con, target_id):
+    return con.execute(
         "SELECT m.manifest_id, m.site, a.adapter_id "
         "FROM manifest_items AS item "
         "JOIN manifests AS m ON m.manifest_id = item.manifest_id "
@@ -22,6 +20,24 @@ def lineage(con, target_id: str) -> Lineage:
         "WHERE item.case_uid = ?",
         (target_id,),
     ).fetchall()
+
+
+def document_versions(con, target_id: str) -> list[dict]:
+    """Return document version metadata without loading document contents."""
+    return [
+        {"Document": f'{row["doc_id"]}@{row["version"]}', "Status": row["status"],
+         "Provenance": Provenance.model_validate_json(row["prov_json"]).label()}
+        for row in con.execute(
+            "SELECT doc_id, version, status, prov_json FROM docs WHERE doc_id = ? ORDER BY version",
+            (target_id,),
+        )
+    ]
+
+
+def lineage(con, target_id: str) -> Lineage:
+    """Everything the target touches: sites, manifests, adapters, model versions, RAG docs, cache keys.
+    in_training = target is in at least one manifest. Read-only queries; no writes."""
+    rows = _training_rows(con, target_id)
     adapters = {row["adapter_id"] for row in rows if row["adapter_id"] is not None}
     versions = [
         version.version_id
@@ -43,6 +59,16 @@ def lineage(con, target_id: str) -> Lineage:
         model_versions=versions,
         rag_docs=[f'{row["doc_id"]}@{row["version"]}' for row in docs],
         cache_keys=sorted(cache_keys_citing(con, [target_id])),
+    )
+
+
+def training_links(con, target_id: str) -> list[tuple[str, str]]:
+    """Return actual adapter-to-version links for the target's training footprint."""
+    adapter_ids = {row["adapter_id"] for row in _training_rows(con, target_id)}
+    return sorted(
+        (adapter, version.version_id)
+        for version in all_versions(con)
+        for adapter in adapter_ids.intersection(version.adapters.values())
     )
 
 

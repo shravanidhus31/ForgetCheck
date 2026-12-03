@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from contextlib import nullcontext
+import json
 
 from forgetcheck.contracts import ReleaseDecision, RequestStatus, Verdict, VersionStatus
 from forgetcheck.db.repo import kv_get, log_event, tx
@@ -40,3 +41,15 @@ def rerun_history(con, version_id: str) -> list[Verdict]:
             if kv_get(con, "active_version") == version_id:
                 con.execute("DELETE FROM kv WHERE key = ?", ("active_version",))
         return results
+
+
+def regression_failures(con, version_id: str) -> list[dict]:
+    rows = con.execute(
+        "SELECT request_id, at, detail FROM request_events WHERE event = 'regression_failed' "
+        "AND json_extract(detail, '$.candidate') = ? ORDER BY id DESC", (version_id,),
+    )
+    return [
+        {"Request": row["request_id"], "Time (UTC)": row["at"], **json.loads(row["detail"]),
+         "Provenance": "LIVE"}
+        for row in rows
+    ]

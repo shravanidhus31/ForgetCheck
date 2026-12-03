@@ -171,6 +171,15 @@ def _cell(value: object) -> str:
     return "—" if value is None else " ".join(str(value).splitlines()).replace("|", r"\|")
 
 
+def latest_certificate(con, request_id: str, candidate_version: str) -> EvidenceCertificate | None:
+    row = con.execute(
+        "SELECT json FROM certificates WHERE request_id = ? "
+        "AND json_extract(json, '$.versions.candidate') = ? ORDER BY id DESC LIMIT 1",
+        (request_id, candidate_version),
+    ).fetchone()
+    return EvidenceCertificate.model_validate_json(row["json"]) if row else None
+
+
 def render_markdown(cert: Certificate) -> str:
     if not isinstance(cert, EvidenceCertificate):
         raise ValueError("Release note requires the stored certificate evidence snapshot")

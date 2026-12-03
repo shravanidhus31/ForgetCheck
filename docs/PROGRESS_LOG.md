@@ -173,3 +173,33 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Wired regression into candidate activation. Historical failure blocks activation in the gate transaction; previously approved requests and the current safe release are preserved.
 - Final full suite: 79 passed. FIX-v1 fails after FC-001 is approved on FIX-v2-exact; the clean version passes, an empty history yields no rechecks, and a candidate with a passing current verdict is blocked when a past request fails.
 - Next: N9 review before committing it or starting N10.
+
+## 2026-12-04 — N10 Page 1, Command Centre & Requests (Niyati)
+- Checked PAPER_CHECK.md section 2 for Porter Box 2 intake and Box 1 timelines. Reviewed N1-N9 services and the teammate integration status before starting the dashboard.
+- Wrote five Streamlit fixture cases first. They initially failed because the shell had no form or metrics. Tests cover all three authorized submission types, denied patient UPDATE, real stored counts and deadlines, and the latest stored verdict chip.
+- Added read-only request counts, recent requests with latest verdicts, and available role options to the governance service. The page renders these results and submits to the existing N3 create_request service. Home still provides the red FIXTURE banner.
+- Request tests: 15 passed. Final full suite: 84 passed. Verified the actual Streamlit entry point against dev.db over a local session, including the fixture banner, page title, request metrics and submission form.
+- Next: review Page 1 before implementing Page 2. N10 remains uncommitted.
+
+## 2026-12-04 — N10 Page 2, Lineage (Niyati)
+- Checked PAPER_CHECK.md section 2 for impact mapping. The fixture test initially failed against the page shell, then passed with the request picker, interactive graph, affected IDs, consent and licence, and document version statuses. The registry exposes status separately while preserving the shared Lineage contract.
+
+## 2026-12-04 — N10 Page 3, Remediation Studio (Niyati)
+- Checked PAPER_CHECK.md section 2 for containment and method choice. The fixture test first failed against the shell. During verification, the test timeout and candidate-select rerun needed adjustment. The passing test covers quarantine, logged method rationale, stored candidate metadata, and verification via the existing verifier.
+- Integrated CPU and update-widget entry points. The CPU implementation is still a stub, the widget module is absent, and CORRECT/UPDATE verification is unavailable in this checkout. The page reports these states without generating results.
+
+## 2026-12-04 — N10 Page 4, Verification Centre (Niyati)
+- Checked PAPER_CHECK.md for pre-set validation, provenance and M-Lite coverage. The fixture test initially failed against the shell and passed with stored verdicts and checks, M-Lite per-head results, existing teammate chart renderers, and a stored-evidence table for the missing Knowledge tab.
+
+## 2026-12-04 — N10 Page 5, Release & Evidence (Niyati)
+- Checked PAPER_CHECK.md section 2 for release and rollback. The fixture test initially failed against the shell. Corrected a test assertion that searched a truncated DataFrame preview. The passing test applies the stored-verdict gate, runs regression, and checks the certificate hash and both downloads.
+
+## 2026-12-04 — N10 Page 6, Audit Challenge Lab and dashboard verification (Niyati)
+- Checked TASKS.md and the brief for the team-owned challenge list and runner. The test initially failed against the shell and passed with the no-cases empty state and a temporary known-answer case exercising the actual runner. The teammate-owned default case list is absent in this checkout.
+- Full suite: 89 passed. Reloaded all six pages on a fresh local Streamlit server after the earlier server retained a stale module import. Verified the red FIXTURE banner throughout. FC-001 (SUBMITTED) and FC-002 (BLOCKED) retained their exact stored request rows and remain reserved for N11 collision handling.
+- Next: N10 review before committing N10 or starting N11.
+
+## 2026-12-04 — N10 manual dashboard acceptance (Niyati)
+- Manually verified all six pages on a disposable database. Confirmed request intake and authorization, lineage links and registry rows, and remediation method selection.
+- Verified a NOT IN MODEL / HOLD result using K-v2-refusal for the selected request, then FORGOTTEN / APPROVE for FIX-v2-exact with five passing layers and activation of FIX-v2-exact.
+- Verified the safe rollback target, certificate hash, Markdown and JSON download buttons, and the lab empty state for the missing case list. The original development database remains separate.

@@ -5,9 +5,9 @@ import json
 import re
 from datetime import datetime, timedelta
 
-from forgetcheck.contracts import Request, RequestStatus, RequestType, utcnow
+from forgetcheck.contracts import Request, RequestStatus, RequestType, Verdict, utcnow
 from forgetcheck.db.repo import log_event, tx
-from forgetcheck.verifier.engine import get_request
+from forgetcheck.verifier.engine import get_request, latest_verdict
 
 
 DEFAULT_TRIGGERS = {
@@ -88,3 +88,38 @@ def set_status(con, request_id: str, status: RequestStatus, actor_role: str, det
             "from": previous_status.value,
             "to": status.value,
         })
+
+
+def request_counts(con) -> tuple[dict[RequestType, int], dict[RequestStatus, int]]:
+    """Count all requests by type and status, independent of the recent list."""
+    by_type = dict.fromkeys(RequestType, 0)
+    by_status = dict.fromkeys(RequestStatus, 0)
+    rows = con.execute("SELECT type, status, COUNT(*) AS total FROM requests GROUP BY type, status")
+    for row in rows:
+        by_type[RequestType(row["type"])] += row["total"]
+        by_status[RequestStatus(row["status"])] += row["total"]
+    return by_type, by_status
+
+
+def recent_requests(con, limit: int = 10) -> list[tuple[Request, Verdict | None]]:
+    """Return newest requests and their latest stored verifier results."""
+    rows = con.execute("SELECT json FROM requests ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,))
+    requests = [Request.model_validate_json(row["json"]) for row in rows]
+    return [(request, latest_verdict(con, request.request_id)) for request in requests]
+
+
+def requester_roles(con) -> list[str]:
+    return [row["role"] for row in con.execute("SELECT role FROM roles ORDER BY role")]
+
+
+def list_requests(con) -> list[Request]:
+    rows = con.execute("SELECT json FROM requests ORDER BY created_at DESC, rowid DESC")
+    return [Request.model_validate_json(row["json"]) for row in rows]
+
+
+def verified_candidates(con, request_id: str) -> list[str]:
+    rows = con.execute(
+        "SELECT candidate_version FROM verdicts WHERE request_id = ? "
+        "GROUP BY candidate_version ORDER BY MAX(id) DESC", (request_id,),
+    )
+    return [row["candidate_version"] for row in rows]
