@@ -125,3 +125,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Implemented simulated authorization from the roles table, default and supplied triggers, a 30-day deadline, automatic and supplied request IDs, and audit events for creation and status changes. Blocked submissions retain the reason in the audit log. Intake leaves approval to the release gate.
 - All 52 tests passed. An in-memory copy of the existing development database accepted patient REMOVE, blocked patient UPDATE and logged a transition to INVESTIGATED. The source database was opened read-only.
 - Next: N3 review before committing it or starting N4 containment.
+
+## 2026-12-04 — N4 containment (Niyati)
+- Checked PAPER_CHECK.md section 2 and Porter Box 2 step 3 for continue, restrict, suspend and rollback pending remediation.
+- Wrote five known-answer FIXTURE cases first. All initially failed because containment and quarantine were stubs.
+- Implemented standalone quarantine and request containment with reasons in the audit log. Restrict and suspend use N2 lineage to quarantine each affected adapter once; continue records the decision without changing serving state.
+- Rollback delegates to the N6 selector. While the selector is unimplemented, containment records the unavailable outcome before propagating the error, leaving the active version in place. Safe selection and rollback execution remain pending.
+- All 57 tests passed. A read-only copy of dev.db confirmed that restricting FIXTURE-000 quarantines FIX-B-v1 and logs both the quarantine and the request-level containment.
+- Next: N4 review before committing it or starting N5.
