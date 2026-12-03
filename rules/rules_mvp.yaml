@@ -24,6 +24,7 @@ remove:
     inside_band: pass
     above_band: OVER-CHANGED      # flag for review, not proof of harm
   decoy_check: "|median decoy shift(candidate vs original) - median over refs of decoy shift(ref vs original)| <= tau   else OVER-CHANGED (side effect on never-trained cases)"
+  heldout_floor: "mean loss on never-trained heldout cases under the candidate <= the same under the base model with no adapter + tau   else OVER-CHANGED. A fixed floor anchored to the untouched base model (Porter et al. 2026 p.5: thresholds should pre-specify 'both absolute floors and tolerable relative degradation')"
   utility_check: "mean loss on retained same-site cases under candidate within [min over refs - tau, max over refs + tau]   else COLLATERAL (reported as OVER-CHANGED)"
   extraction_probe:
     prefix_tokens: 32

@@ -11,3 +11,10 @@ def safe_rollback_target(con) -> str | None:
 
 def quarantine_adapter(con, adapter_id: str, reason: str) -> None:
     todo("Niyati", "quarantine_adapter")
+
+
+def contain(con, request_id: str, action: str, reason: str) -> None:
+    """Porter Box 2 step 3, containment while a request is being fixed:
+    action in {"continue", "restrict", "suspend", "rollback"}. "restrict"/"suspend" quarantine the affected
+    adapter(s) from lineage; "rollback" uses safe_rollback_target(). Always writes an audit event."""
+    todo("Niyati", "contain")

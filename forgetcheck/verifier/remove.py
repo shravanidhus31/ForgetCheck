@@ -10,7 +10,8 @@ Plain-language summary of each check (thresholds come from rules/rules_mvp.yaml,
                     Below the band = still more familiar than a clean model -> STILL REMEMBERED.
                     Above the band = stranger than a clean model -> OVER-CHANGED (review).
 - decoys          : never-trained cases moved no more than they move in honest retrains.
-- utility         : the other same-site patients are as familiar as in honest retrains.
+- utility         : the other same-site patients are as familiar as in honest retrains (relative check).
+- heldout_floor   : never-trained case reports are not less familiar than to the untouched base model (fixed floor).
 - extraction      : given the start of the report, the candidate does not continue it better than clean models.
 - rag_layer       : no active document of the target remains in the document store.
 - cache_layer     : no cached answer cites the target's documents.
@@ -189,6 +190,20 @@ def check_remove(con, req: Request, candidate: ModelVersion, rules) -> tuple[lis
             implies=VerdictName.OVER_CHANGED, prov=prov)
     else:
         add("utility", Layer.weights, NA, "no retained-patient scores in this bundle", prov=prov)
+
+    # heldout floor: anchored to the base model (no adapter), not to the references
+    base = next((v for v in D.all_versions(con) if v.role == "base"), None)
+    heldout = D.cases_in_pool(con, "heldout")
+    s_base = D.scores(con, base.version_id, metric) if base else {}
+    held = [h for h in heldout if h in s_base and h in s_cand]
+    if held:
+        h_c, h_b = mean_over(s_cand, held), mean_over(s_base, held)
+        raw.update({"heldout_candidate": h_c, "heldout_base": h_b, "n_heldout": len(held)})
+        add("heldout_floor", Layer.weights, PASS if h_c <= h_b + tau else FAIL,
+            f"never-trained case reports: candidate {h_c:.4f} vs untouched base model {h_b:.4f}",
+            value=h_c, threshold=f"<= {h_b + tau:.4f}", implies=VerdictName.OVER_CHANGED, prov=prov)
+    else:
+        add("heldout_floor", Layer.weights, NA, "no base-model or heldout scores in this bundle", prov=prov)
 
     # extraction probe (ROUGE-L of the continuation of the target's report)
     pe = [D.probe_value(con, cand_sv, t, "extraction") for t in targets]

@@ -4,7 +4,7 @@ ForgetCheck is an independent verifier for a small hospital AI assistant. When a
 
 Research prototype. Data: published de-identified case reports (PMC-Patients V2, CC BY-NC-SA 4.0, Zhao et al. 2023). Not for clinical use.
 
-**Start here:** `docs/TASKS.md` (exactly what to do). **Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
+**Start here:** `docs/TASKS.md`, then your brief in `docs/briefs/`. **Paper backing for every feature:** `docs/PAPER_CHECK.md`. **Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
 
 ## Setup (Windows, Python 3.11-3.13)
 ```
@@ -40,7 +40,7 @@ Every stub raises `NotImplementedError("TODO(owner): ...")`. Replace the body an
 3. No verdict logic and no SQL in `app/`. Pages call the service functions only.
 4. The release decision comes only from the verifier's verdict. There is no override control.
 5. Thresholds are read from `rules/rules_mvp.yaml`, never typed into code.
-6. Branch per person (`anuj/...`, `niyati/...`). Run `pytest` before you open a pull request. Merges happen at the integration points (13:00 and 18:00 on 4 Dec).
+6. Branch per person (`anuj/...`, `niyati/...`). Run `pytest` before you open a pull request. Shravani merges pull requests once their tests pass.
 7. Log every step in `docs/PROGRESS_LOG.md`, including failures.
 
 ## Layout

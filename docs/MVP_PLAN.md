@@ -409,7 +409,7 @@ certificate(request_id) -> Certificate; rerun_history(version_id) -> list[Verdic
 
 ---
 
-## 12. Two-day schedule
+## 12. Two-day schedule (SUPERSEDED 3 Dec: no clock-time schedule; work follows the dependency order in docs/TASKS.md)
 
 Times assume the presentation is on 5 Dec around midday. Adjust once D1 is known.
 

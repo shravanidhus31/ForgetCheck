@@ -173,6 +173,7 @@ class Request(BaseModel):
     payload: dict[str, Any] = {}           # type-specific form fields
     requester_role: str
     authority_ok: bool                     # result of the SIMULATED authority check
+    trigger: str = ""                      # Porter Box 2 step 1: withdrawal | erroneous_record | guideline_change | ...
     status: RequestStatus = RequestStatus.SUBMITTED
     created_at: str = Field(default_factory=utcnow)
     deadline: Optional[str] = None
@@ -249,6 +250,8 @@ class RemediationResult(BaseModel):
     candidate_version: str
     provenance: Provenance
     cost: dict[str, Any] = {}              # wall_seconds, gpu
+    approach: str = ""                     # Porter Box 1 "declared approach": exact | approximate | partitioned | retrieval | serving
+    rationale: str = ""                    # Porter Box 2 step 5: "document the rationale"
     notes: str = ""
 
 

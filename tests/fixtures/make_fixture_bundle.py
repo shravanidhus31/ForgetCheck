@@ -4,7 +4,7 @@ shown as results. The importer refuses it unless allow_fixture=True (dev mode).
 
 Contents (all FIXTURE):
 - cases: 8 site-B training cases (FIXTURE-000 is the removal target), 4 decoys, 6 calibration, 2 heldout
-- versions: FIX-v1 (original), FIX-ref1..5 (honest retrains without the target), FIX-v2-exact (exact
+- versions: FIX-base (no adapter), FIX-v1 (original), FIX-ref1..5 (honest retrains without the target), FIX-v2-exact (exact
   retrain candidate), FIX-v2-over (a deliberately over-changed candidate: never-trained cases shifted)
 - scores: loss/mink/zlib per version x case; extraction probe for the target
 
@@ -48,9 +48,11 @@ def main():
     add("FIX-v2-exact", "FIX-B-v2", 6, "candidate:exact_retrain")
     add("FIX-v2-over", "FIX-B-v2over", 7, "candidate:over_changed_fixture")
 
+    versions.append({"version_id": "FIX-base", "base_model": "FIXTURE", "adapters": {}, "status": "retired",
+                     "role": "base"})
     scores, probes = [], []
     for v in versions:
-        members = train_all if v["version_id"] == "FIX-v1" else train_all[1:]
+        members = [] if v["role"] == "base" else (train_all if v["version_id"] == "FIX-v1" else train_all[1:])
         for c in cases:
             loss = (MEMBER if c["case_uid"] in members else NONMEMBER) + r.gauss(0, NOISE)
             if v["version_id"] == "FIX-v2-over" and c["case_uid"] not in members:

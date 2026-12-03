@@ -111,3 +111,19 @@ def test_verdicts_are_stored_and_logged(con):
     verify(con, "FC-001", "FIX-v2-exact")
     assert con.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0] == 1
     assert con.execute("SELECT COUNT(*) FROM request_events WHERE event = 'verified'").fetchone()[0] == 1
+
+
+def test_heldout_floor_uses_the_base_model(con):
+    add_request(con, "FC-001", [TARGET])
+    ev, vd = verify(con, "FC-001", "FIX-v2-exact")
+    floor = next(c for c in ev.checks if c.name == "heldout_floor")
+    assert floor.status.value == "pass"
+    ev, vd = verify(con, "FC-001", "FIX-v2-over")
+    floor = next(c for c in ev.checks if c.name == "heldout_floor")
+    assert floor.status.value == "fail"           # never-trained text pushed past the base model
+
+
+def test_reference_count_ignores_the_base_model(con):
+    add_request(con, "FC-001", [TARGET])
+    ev, _ = verify(con, "FC-001", "FIX-v2-exact")
+    assert "FIX-base" not in ev.raw["references"]

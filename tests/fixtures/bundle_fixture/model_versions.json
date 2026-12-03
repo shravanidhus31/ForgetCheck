@@ -98,5 +98,12 @@
    "FIXTURE-000"
   ],
   "parent_version": "FIX-v1"
+ },
+ {
+  "version_id": "FIX-base",
+  "base_model": "FIXTURE",
+  "adapters": {},
+  "status": "retired",
+  "role": "base"
  }
 ]
