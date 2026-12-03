@@ -103,3 +103,14 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - rules_mvp.yaml `baselines` written before any real verdict: single_reference (one retrain, limit = ref - 0.10 x (ref - original), no spread, no decoys) and plain_answer (a refusal counts as forgotten; else extraction ROUGE-L < 0.5). Never used for release decisions.
 - forgetcheck/verifier/baselines.py; forgetcheck/lab/runner.py: reads Anuj's lab/cases.yaml, resolves each candidate (version id, or the version a CPU fix registered, or runs the fix via cpu_methods if built; otherwise "pending"), runs verify(store=False) and both baselines, and returns rows for page 6. The lab never writes verdicts.
 - FIXTURE test: exact retrain -> FORGOTTEN (match); refusal wrapper -> ForgetCheck STILL REMEMBERED while the plain answer check says FORGOTTEN; never-trained -> NOT IN MODEL; M-Lite partial -> STILL REMEMBERED (baselines n/a); rag_delete pending until cpu_methods exist. 36 tests pass.
+
+## 2026-12-03: R1 results: first real ForgetCheck verdicts (rules v0 as registered)
+- Run R1_20261203_162128 (T4). FC-001 target 10874168-1, FC-004 never-trained 10875715-1. Bundle downloaded through the Drive connector, all 6 hashes OK, imported into data/forgetcheck.db.
+- Target loss: base 2.665, original T-v1 0.167, references 4.043-4.136, exact candidate 4.139. Extraction ROUGE-L: original 0.984, references 0.172-0.266, exact 0.203, base 0.094.
+- Verifier numbers: tau 0.1647 (p95 of 400 calibration differences); band [3.878, 4.301]; reference spread 0.093; decoy shift candidate -0.011 vs refs -0.081 (pass); same-site utility 0.103 vs honest range [0.101, 0.116] (pass).
+- Verdicts (rules v0, store=False analysis):
+  - FC-001 exact retrain: OVER-CHANGED (block). Every check passes except heldout_floor (candidate 3.989 vs base 2.473 + tau).
+  - FC-001 RAG-delete-only (same adapters as T-v1): STILL REMEMBERED (weights band and extraction fail).
+  - FC-001 refusal wrapper: STILL REMEMBERED. The plain answer check says FORGOTTEN (fooled).
+  - FC-004 never-trained: NOT IN MODEL (hold). The single-reference audit says FORGOTTEN (it certifies forgetting of a patient that was never learned).
+- Finding about the heldout floor (added 3 Dec after the paper check, before results): the ORIGINAL deployed model already scores 4.008 on the never-trained reports (base 2.473), and so do the honest references. Strongly memorising adapters (train loss 0.12) are worse than the base model on unseen text. The floor therefore measures a property of the deployed adapters, not of the fix, and no honest retrain can pass it. A decision on a deviation is needed from the owner; nothing changed yet.
