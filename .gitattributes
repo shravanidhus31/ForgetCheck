@@ -1,0 +1,3 @@
+# keep hashed bundle files byte-identical on every OS
+tests/fixtures/bundle_fixture/** -text
+*.sh text eol=lf

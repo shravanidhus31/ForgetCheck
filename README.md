@@ -1,0 +1,53 @@
+# ForgetCheck (MVP)
+
+ForgetCheck is an independent verifier for a small hospital AI assistant. When a patient is removed, a wrong fact is corrected, or a guideline is updated, it checks whether the change really worked: separately in the model weights, the document store (RAG) and the response cache. A release gate then approves, blocks or holds the update.
+
+Research prototype. Data: published de-identified case reports (PMC-Patients V2, CC BY-NC-SA 4.0, Zhao et al. 2023). Not for clinical use.
+
+**Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
+
+## Setup (Windows, Python 3.11-3.13)
+```
+git clone <repo url> C:\Users\<you>\dev\forgetcheck      # NOT inside OneDrive
+cd C:\Users\<you>\dev\forgetcheck
+py -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements-app.txt
+python -m forgetcheck init                     # creates data/forgetcheck.db (gitignored)
+python -m pytest -q
+```
+For development without real results, use a separate database and the FIXTURE bundle (made-up numbers, refused outside dev mode):
+```
+set FC_DB=data\dev.db
+python -m forgetcheck init
+python -m forgetcheck import tests\fixtures\bundle_fixture --dev
+```
+
+## Who owns what (one owner per folder; ask before editing someone else's)
+| Folder | Owner |
+|---|---|
+| `forgetcheck/contracts.py`, `db/`, `verifier/`, `remediation/import_bundle.py`, `colab/`, `rules/` | Shravani |
+| `forgetcheck/serving/`, `remediation/cpu_methods.py`, `verifier/checks_replace.py`, `data/guidelines` (local) | Anuj |
+| `forgetcheck/registry/`, `governance/`, `app/` (except page 4 tabs and page 6) | Niyati |
+| `forgetcheck/lab/`, `app/pages/6_*`, integration tests | fourth member (to confirm) |
+
+Every stub raises `NotImplementedError("TODO(owner): ...")`. Replace the body and **keep the signature**. Changing a contract in `contracts.py` needs everyone's agreement.
+
+## Rules for everyone
+1. No patient text in git or on any public page. Case text lives on Drive (`MyDrive/forgetcheck/data`) and in your local gitignored `data/` folder.
+2. Every value on screen carries its provenance label: LIVE, PRECOMPUTED (run id), SIMULATED, FICTIONAL, SYNTHETIC. FIXTURE never appears in the demo.
+3. No verdict logic and no SQL in `app/`. Pages call the service functions only.
+4. The release decision comes only from the verifier's verdict. There is no override control.
+5. Thresholds are read from `rules/rules_mvp.yaml`, never typed into code.
+6. Branch per person (`anuj/...`, `niyati/...`). Run `pytest` before you open a pull request. Merges happen at the integration points (13:00 and 18:00 on 4 Dec).
+7. Log every step in `docs/PROGRESS_LOG.md`, including failures.
+
+## Layout
+```
+colab/        GPU code (training, scoring) and notebook builder
+forgetcheck/  contracts, db, registry, serving, remediation, verifier, governance, lab
+app/          Streamlit pages
+rules/        pre-registered thresholds
+tests/        tests and the FIXTURE bundle
+docs/         plan, progress log, decisions, deviations
+```

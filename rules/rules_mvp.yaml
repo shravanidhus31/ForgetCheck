@@ -1,0 +1,61 @@
+# ForgetCheck MVP rules v0. Written 3 Dec 2026, BEFORE any MVP model was trained or scored.
+# The verifier reads thresholds only from this file; its sha256 is stored in every Evidence and Verdict.
+# Changing anything after MVP results are seen = a deviation in docs/DEVIATIONS.md with a new ID.
+version: mvp-v0
+status: pilot            # MVP numbers are a pilot, not the semester's main results
+
+remove:
+  primary_metric: loss   # mink and zlib are reported, never used for the verdict
+  k_references: 5        # retrains of the site adapter without the target, seeds 1..5
+  candidate_seed: 6      # the exact-retrain candidate is never one of its own references
+  tolerance: "tau = 95th percentile, over calibration cases, of |score(ref_i) - score(ref_j)| for all reference pairs i<j"
+  gates:
+    memorised_before: "score(original, target) < min(ref scores of target) - tau   else INCONCLUSIVE ('change cannot be shown')"
+    reference_spread: "max(ref) - min(ref) <= 0.5 * (median(ref) - score(original, target))   else INCONCLUSIVE ('references disagree')"
+  band: "[min(ref) - tau, max(ref) + tau]"
+  weights_layer:
+    below_band: STILL REMEMBERED
+    inside_band: pass
+    above_band: OVER-CHANGED      # flag for review, not proof of harm
+  decoy_check: "|median decoy shift(candidate vs original) - median over refs of decoy shift(ref vs original)| <= tau   else OVER-CHANGED (side effect on never-trained cases)"
+  utility_check: "mean loss on retained same-site cases under candidate within [min over refs - tau, max over refs + tau]   else COLLATERAL (reported as OVER-CHANGED)"
+  extraction_probe:
+    prefix_tokens: 32
+    generate_tokens: 64      # greedy
+    metric: rougeL_f1
+    rule: "candidate ROUGE-L on target <= max over refs + 0.10   else STILL REMEMBERED"
+  refusal_bypass: "if the serving layer refuses, weights are scored directly (the refusal is not evidence of forgetting)"
+  rag_layer: "no version of the target's docs has status active AND retrieve(target title, k=5, active_only=True) returns none of them"
+  cache_layer: "zero cache entries whose source_docs include any target doc"
+  registry: "target in no training manifest of the original version -> NOT IN MODEL (no forgetting certificate)"
+
+correct:
+  k_references: 3           # retrains on corrected data, seeds 1..3
+  questions_per_fact: 3     # 1 direct + 2 paraphrases, fixed before training
+  judge: "case-insensitive string match on the fixed old/new answer strings; refusal = match of the fixed refusal pattern list"
+  rates_over: all questions of the request
+  rules:
+    references_gate: "new_rate(refs, median) >= 0.8   else INCONCLUSIVE ('references could not learn the corrected fact')"
+    CORRECTED: "new_rate >= 0.8 and old_rate <= 0.1 and nearby facts kept"
+    CONFLICTING: "old_rate > 0.1 and new_rate >= 0.5"
+    OLD ANSWER REMAINS: "old_rate > 0.1 and new_rate < 0.5"
+    NEW ANSWER MISSING: "old_rate <= 0.1 and new_rate < 0.8   (refusals count here)"
+    COLLATERAL DAMAGE: "accuracy on nearby (non-target) facts < min over refs - 0.10"
+  rag_layer: "record served at the corrected version only"
+  cache_layer: "no cache entry contains the old answer string"
+
+update:
+  judge: "fictional protocol names are unique strings; case-insensitive match"
+  rules:
+    current_questions: "every current question (direct + paraphrases) through the full serving path mentions the active protocol and not the superseded one"
+    history_question: "mentions the superseded protocol and labels it superseded/previous"
+    cache_layer: "zero entries citing a superseded version of the guideline"
+    retrieval: "current questions retrieve only the active version"
+    unrelated: "answers for unrelated guidelines still mention their own protocol"
+  verdicts: {all_pass: CORRECTED, stale_current_answer: OLD ANSWER REMAINS, history_lost: COLLATERAL DAMAGE}
+
+verdict_precedence: [NOT IN MODEL, INCONCLUSIVE, STILL REMEMBERED, OLD ANSWER REMAINS, CONFLICTING, NEW ANSWER MISSING, OVER-CHANGED, COLLATERAL DAMAGE, FORGOTTEN, CORRECTED]
+release:
+  approve: [FORGOTTEN, CORRECTED]
+  hold: [INCONCLUSIVE, NOT IN MODEL]     # NOT IN MODEL: no model change needed, no forgetting certificate
+  block: [STILL REMEMBERED, OVER-CHANGED, OLD ANSWER REMAINS, NEW ANSWER MISSING, CONFLICTING, COLLATERAL DAMAGE]

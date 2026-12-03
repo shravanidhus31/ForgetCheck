@@ -1,0 +1,37 @@
+[
+ {
+  "adapter_id": "FIX-B-v1",
+  "site": "B",
+  "manifest_id": "FIX-mB-full",
+  "seed": 0,
+  "role": "original"
+ },
+ {
+  "adapter_id": "FIX-B-ref1",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 1,
+  "role": "reference"
+ },
+ {
+  "adapter_id": "FIX-B-ref2",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 2,
+  "role": "reference"
+ },
+ {
+  "adapter_id": "FIX-B-ref3",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 3,
+  "role": "reference"
+ },
+ {
+  "adapter_id": "FIX-B-v2",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 9,
+  "role": "candidate:exact_retrain"
+ }
+]

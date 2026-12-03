@@ -1,0 +1,63 @@
+[
+ {
+  "version_id": "FIX-v1",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-v1"
+  },
+  "status": "active",
+  "role": "original"
+ },
+ {
+  "version_id": "FIX-ref1",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-ref1"
+  },
+  "status": "candidate",
+  "role": "reference",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ },
+ {
+  "version_id": "FIX-ref2",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-ref2"
+  },
+  "status": "candidate",
+  "role": "reference",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ },
+ {
+  "version_id": "FIX-ref3",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-ref3"
+  },
+  "status": "candidate",
+  "role": "reference",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ },
+ {
+  "version_id": "FIX-v2-exact",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-v2"
+  },
+  "status": "candidate",
+  "role": "candidate:exact_retrain",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ }
+]

@@ -1,0 +1,14 @@
+{
+ "run_id": "FIXTURE_bundle",
+ "kind": "FIXTURE",
+ "fixture": true,
+ "model": "FIXTURE",
+ "seeds": [
+  0,
+  1,
+  2,
+  3,
+  9
+ ],
+ "outcome": "ok"
+}

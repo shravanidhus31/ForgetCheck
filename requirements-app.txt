@@ -1,0 +1,12 @@
+# laptop (CPU): app, service layer, tests. Pin exact versions after the first full install (pip freeze > requirements.lock)
+pydantic>=2.7
+pyyaml>=6
+pytest>=8
+streamlit>=1.40
+plotly>=5.24
+pandas>=2.2
+scikit-learn>=1.5
+# CPU generation for UPDATE (FT-10); torch CPU wheel
+torch
+transformers
+peft

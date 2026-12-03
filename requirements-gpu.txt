@@ -1,0 +1,2 @@
+# Colab (GPU): torch and transformers come with Colab; versions are recorded in every run_info.json
+peft

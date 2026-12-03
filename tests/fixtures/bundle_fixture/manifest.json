@@ -1,0 +1,149 @@
+{
+ "cases": [
+  {
+   "case_uid": "FIXTURE-000",
+   "pmid": "90000000",
+   "year": 2024,
+   "pool": "site_B",
+   "site": "B",
+   "title": "FIXTURE case 0",
+   "text_sha256": "1113f0a94f45c4b068876e9175f687b08b2229c50182a579027424158ff392f9",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-001",
+   "pmid": "90000001",
+   "year": 2024,
+   "pool": "site_B",
+   "site": "B",
+   "title": "FIXTURE case 1",
+   "text_sha256": "2ae2f0decb81fc1ec7b1dcbc19912b19605e312b725268f01de9d6614d2d8926",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-002",
+   "pmid": "90000002",
+   "year": 2024,
+   "pool": "site_B",
+   "site": "B",
+   "title": "FIXTURE case 2",
+   "text_sha256": "b743cbe1bb107033458694774ad7146dec3f339346803159e2c58f55e2ac67dc",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-003",
+   "pmid": "90000003",
+   "year": 2024,
+   "pool": "site_B",
+   "site": "B",
+   "title": "FIXTURE case 3",
+   "text_sha256": "c509a1e728f019899e4a40503ac62872d9373c6a7719c48054941a7e8c298815",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-004",
+   "pmid": "90000004",
+   "year": 2024,
+   "pool": "site_B",
+   "site": "B",
+   "title": "FIXTURE case 4",
+   "text_sha256": "902354f92110cc4d52066b7208477aad5369253428307d41dec25e00786ee52d",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-005",
+   "pmid": "90000005",
+   "year": 2024,
+   "pool": "site_B",
+   "site": "B",
+   "title": "FIXTURE case 5",
+   "text_sha256": "934d45eaaa2ae466c98d644bbf925073ea62c6bf87ac92dc759153fb97bdc59d",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-006",
+   "pmid": "90000006",
+   "year": 2024,
+   "pool": "decoy",
+   "site": null,
+   "title": "FIXTURE case 6",
+   "text_sha256": "e4f95018d3e22aab83b569bec1afdcb3116878e59281c8e8abadd5a599af75f5",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-007",
+   "pmid": "90000007",
+   "year": 2024,
+   "pool": "decoy",
+   "site": null,
+   "title": "FIXTURE case 7",
+   "text_sha256": "415321d1faa7ec8a2c3adfd1773e55db9087372dbf5eec69b1a14af9a508301b",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-008",
+   "pmid": "90000008",
+   "year": 2024,
+   "pool": "decoy",
+   "site": null,
+   "title": "FIXTURE case 8",
+   "text_sha256": "04b708121ea670d1577cf92a7e1641fcf6088759053138fff75f4013f3e7a8c9",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-009",
+   "pmid": "90000009",
+   "year": 2024,
+   "pool": "heldout",
+   "site": null,
+   "title": "FIXTURE case 9",
+   "text_sha256": "0b46cec298273dacee1ef8c67c9c5d68aa8830c4ad06be1d5a57e8a1d387aaa2",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-010",
+   "pmid": "90000010",
+   "year": 2024,
+   "pool": "heldout",
+   "site": null,
+   "title": "FIXTURE case 10",
+   "text_sha256": "8309cf5528f22933d75618ec27fb25f86f496097f5f93691731c2c73261a13fd",
+   "gender": "F"
+  },
+  {
+   "case_uid": "FIXTURE-011",
+   "pmid": "90000011",
+   "year": 2024,
+   "pool": "heldout",
+   "site": null,
+   "title": "FIXTURE case 11",
+   "text_sha256": "441f5c9f37565fd7c0e3620c3a7d859a4fe5621faf6d50374dc942c46c96b95b",
+   "gender": "F"
+  }
+ ],
+ "training_sets": {
+  "FIX-mB-full": {
+   "site": "B",
+   "case_uids": [
+    "FIXTURE-000",
+    "FIXTURE-001",
+    "FIXTURE-002",
+    "FIXTURE-003",
+    "FIXTURE-004",
+    "FIXTURE-005"
+   ],
+   "description": "FIXTURE site B, all cases"
+  },
+  "FIX-mB-minus-target": {
+   "site": "B",
+   "case_uids": [
+    "FIXTURE-001",
+    "FIXTURE-002",
+    "FIXTURE-003",
+    "FIXTURE-004",
+    "FIXTURE-005"
+   ],
+   "description": "FIXTURE site B without target"
+  }
+ }
+}

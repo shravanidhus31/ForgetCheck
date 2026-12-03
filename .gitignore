@@ -1,0 +1,12 @@
+# patient text, model artifacts and local state never go into git
+data/
+artifacts/
+*.db
+*.sqlite
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.safetensors
+*.bin
+.env
