@@ -111,3 +111,10 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Added all six page shells, a shared red FIXTURE banner, provenance and verdict chips, and a sidebar showing the current database and active model setting. Verified all six pages and the banner through the running Streamlit server.
 - Setup failures: the initial venv pip bootstrap failed and was recovered with the Python 3.13 launcher pip. The sandboxed baseline pytest run could not open its Windows temp directory. With temp-directory access, the baseline and post-change suites both passed all 36 tests.
 - Next: N2 registry and lineage, after N1 review.
+
+## 2026-12-04 — N2 lineage lookup (Niyati)
+- Checked PAPER_CHECK.md section 2 and Porter Box 2 for impact mapping, and Box 1 for manifests, consent and licence.
+- Wrote six known-answer registry tests before implementation. All six initially failed because the lineage functions were stubs and record_status was missing.
+- Implemented read-only training membership, lineage across manifests, adapters, model versions, all RAG document versions and cache citations, and consent and licence lookup. M-Lite heads appear beside their request-level version in the existing Lineage format.
+- All 42 tests passed. A read-only check against the existing dev database found FIX-v1 and FIX-B-v1 for FIXTURE-000, no affected versions for FIXTURE-008, and the affected heads for MMFIX-000.
+- Next: review N2 before committing it or starting N3 intake.
