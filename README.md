@@ -4,7 +4,7 @@ ForgetCheck is an independent verifier for a small hospital AI assistant. When a
 
 Research prototype. Data: published de-identified case reports (PMC-Patients V2, CC BY-NC-SA 4.0, Zhao et al. 2023). Not for clinical use.
 
-**Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
+**Start here:** `docs/TASKS.md` (exactly what to do). **Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
 
 ## Setup (Windows, Python 3.11-3.13)
 ```
@@ -28,8 +28,9 @@ python -m forgetcheck import tests\fixtures\bundle_fixture --dev
 |---|---|
 | `forgetcheck/contracts.py`, `db/`, `verifier/`, `remediation/import_bundle.py`, `colab/`, `rules/` | Shravani |
 | `forgetcheck/serving/`, `remediation/cpu_methods.py`, `verifier/checks_replace.py`, `data/guidelines` (local) | Anuj |
-| `forgetcheck/registry/`, `governance/`, `app/` (except page 4 tabs and page 6) | Niyati |
-| `forgetcheck/lab/`, `app/pages/6_*`, integration tests | fourth member (to confirm) |
+| `forgetcheck/registry/`, `governance/`, `app/` (except page 4 tabs) | Niyati |
+| `forgetcheck/lab/cases.yaml` (expected verdicts, written before any verdict) | Anuj |
+| `forgetcheck/lab/runner.py`, `verifier/baselines.py` | Shravani |
 
 Every stub raises `NotImplementedError("TODO(owner): ...")`. Replace the body and **keep the signature**. Changing a contract in `contracts.py` needs everyone's agreement.
 

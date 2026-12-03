@@ -359,7 +359,7 @@ Neither needs the GPU, and both build against the contracts and the fixture bund
 
 ---
 
-## 10. Fourth member: options (to confirm; not assuming strengths)
+## 10. Fourth member: options (SUPERSEDED 3 Dec: there is no fourth member; the work is redistributed in docs/TASKS.md)
 
 | Option | Work | Why useful |
 |---|---|---|
