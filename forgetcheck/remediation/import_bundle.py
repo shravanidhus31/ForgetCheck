@@ -6,6 +6,7 @@ Bundle layout (written by colab/make_bundle in the main runs):
     adapters.json         [{"adapter_id", "site", "manifest_id", "seed", "role", "sha256", "path"}]
     model_versions.json   [contracts.ModelVersion without provenance]
     scores.jsonl          {"model_version", "case_uid", "pool", "loss", "mink", "zlib"} per line
+                          (M-Lite heads: "loss", "conf", "entropy")
     probes.jsonl          contracts.ProbeRow without run_id (optional)
     SHA256SUMS            "<sha256>  <relative path>" for every file above
 
@@ -77,7 +78,7 @@ def import_bundle(con, path: str | Path, allow_fixture: bool = False) -> RunInfo
             con.execute(
                 "INSERT INTO cases (case_uid, pmid, year, pool, site, title, text_sha256, gender) "
                 "VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(case_uid) DO NOTHING",
-                (c["case_uid"], str(c["pmid"]), int(c["year"]), c["pool"], c.get("site"), c.get("title", ""),
+                (c["case_uid"], str(c.get("pmid") or ""), int(c["year"]), c["pool"], c.get("site"), c.get("title", ""),
                  c["text_sha256"], c.get("gender")))
             row = con.execute("SELECT text_sha256 FROM cases WHERE case_uid = ?", (c["case_uid"],)).fetchone()
             if row["text_sha256"] != c["text_sha256"]:
@@ -105,7 +106,7 @@ def import_bundle(con, path: str | Path, allow_fixture: bool = False) -> RunInfo
                 if not line.strip():
                     continue
                 s = json.loads(line)
-                for metric in ("loss", "mink", "zlib"):
+                for metric in ("loss", "mink", "zlib", "conf", "entropy"):
                     if s.get(metric) is not None:
                         rows.append((info.run_id, s["model_version"], s["case_uid"], s["pool"], metric, float(s[metric])))
         con.executemany("INSERT INTO scores (run_id, model_version, case_uid, pool, metric, value) VALUES (?,?,?,?,?,?)",

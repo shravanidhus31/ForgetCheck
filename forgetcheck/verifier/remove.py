@@ -192,7 +192,8 @@ def check_remove(con, req: Request, candidate: ModelVersion, rules) -> tuple[lis
         add("utility", Layer.weights, NA, "no retained-patient scores in this bundle", prov=prov)
 
     # heldout floor: anchored to the base model (no adapter), not to the references
-    base = next((v for v in D.all_versions(con) if v.role == "base"), None)
+    base = next((v for v in D.all_versions(con)
+                 if v.role == "base" and v.base_model == original.base_model), None)
     heldout = D.cases_in_pool(con, "heldout")
     s_base = D.scores(con, base.version_id, metric) if base else {}
     held = [h for h in heldout if h in s_base and h in s_cand]

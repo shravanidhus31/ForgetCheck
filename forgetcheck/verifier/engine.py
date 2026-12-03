@@ -12,6 +12,7 @@ import hashlib
 from forgetcheck.contracts import Evidence, Request, RequestType, Verdict
 from forgetcheck.db.repo import log_event, tx
 from forgetcheck.verifier import data as D
+from forgetcheck.verifier.multimodal import check_remove_multimodal, is_multimodal
 from forgetcheck.verifier.remove import check_remove
 from forgetcheck.verifier.rules import load_rules
 from forgetcheck.verifier.verdicts import combine
@@ -28,7 +29,9 @@ def verify(con, request_id: str, candidate_version: str, rules=None, store: bool
     rules = rules or load_rules()
     req = get_request(con, request_id)
     cand = D.get_version(con, candidate_version)
-    if req.type == RequestType.REMOVE:
+    if req.type == RequestType.REMOVE and is_multimodal(con, cand.version_id):
+        checks, raw = check_remove_multimodal(con, req, cand, rules)     # Track M-Lite: every head
+    elif req.type == RequestType.REMOVE:
         checks, raw = check_remove(con, req, cand, rules)
     else:
         from forgetcheck.verifier.checks_replace import check_replace   # Anuj

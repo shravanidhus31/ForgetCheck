@@ -55,6 +55,9 @@ class Pool(str, Enum):
     calibration = "calibration"
     heldout = "heldout"
     pre2023_check = "pre2023_check"
+    site_M = "site_M"            # M-Lite training set
+    feasM_A = "feasM_A"          # M-Lite feasibility (F1-M) only
+    feasM_B = "feasM_B"
 
 
 class VersionStatus(str, Enum):
@@ -102,9 +105,11 @@ class ReleaseDecision(str, Enum):
 
 
 class Metric(str, Enum):
-    loss = "loss"
+    loss = "loss"        # text: mean token NLL; M-Lite heads: -log p(true label)
     mink = "mink"
     zlib = "zlib"
+    conf = "conf"        # M-Lite heads: p(true label)   (AFS "confidence")
+    entropy = "entropy"  # M-Lite heads: prediction entropy (AFS "entropy")
 
 
 # ----------------------------------------------------------------- provenance
