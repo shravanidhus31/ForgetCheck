@@ -55,8 +55,8 @@ def apply_decision(con, request_id: str, verdict: Verdict) -> ReleaseDecision:
         decision = decide(stored)
         request = get_request(con, request_id)
         candidate = stored.candidate_version
+        previous = kv_get(con, "active_version")
         if decision == ReleaseDecision.approve:
-            previous = kv_get(con, "active_version")
             if previous and previous != candidate:
                 _set_version_status(con, previous, VersionStatus.retired)
             _set_version_status(con, candidate, VersionStatus.active)
@@ -73,6 +73,7 @@ def apply_decision(con, request_id: str, verdict: Verdict) -> ReleaseDecision:
         log_event(con, request_id, "auditor", "release_decision", {
             "candidate": candidate, "verdict": stored.verdict.value, "decision": decision.value,
             "from": previous_status.value, "to": request.status.value,
+            "previous_active_version": previous,
         })
         if decision == ReleaseDecision.block:
             log_event(con, request_id, "auditor", "escalated_to_safety_committee (SIMULATED)", {

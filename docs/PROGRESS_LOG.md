@@ -150,3 +150,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Full suite: 66 passed. Fixture coverage confirms FIX-v1 is skipped after exclusion, the newest safe release is restored, and an unavailable safe release leads to quarantine.
 - N5 already writes and audits exclusions. N8 still has the combined acceptance check that record_status says withdrawn immediately after approval.
 - Next: N6 review before committing it or starting N7.
+
+## 2026-12-04 — N7 evidence certificate and release note (Niyati)
+- Checked PAPER_CHECK.md and Porter Box 1, Box 2 step 8 and page 3 for evidence, clinician-facing release notes and coverage limits.
+- Wrote six fixture certificate tests first. All initially failed at the certificate stub. A later release-note check caught that imported candidates lacked a method label at the top; the renderer now uses the stored candidate role when no job supplies a method.
+- Built and stored a self-contained certificate snapshot from request metadata, version history, verifier verdict and evidence, with canonical SHA-256 and the preceding certificate hash. Added the pre-release version to new gate audit events for accurate release history.
+- Added a Markdown release note, deadline outcome, check values, thresholds, statuses, provenance and run IDs, M-Lite head verdicts, prescribed types and limitations. Request payload text is omitted. The retrieval-only test uses stored FIXTURE evidence to exercise reporting independently of the teammate-owned CORRECT verifier.
+- Final full suite: 72 passed. An in-memory copy of dev.db produced the expected exact-retrain release note and matching chain link.
+- Next: N7 review before committing it or starting N8.
