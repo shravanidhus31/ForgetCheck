@@ -54,3 +54,18 @@ def verify(con, request_id: str, candidate_version: str, rules=None, store: bool
             log_event(con, req.request_id, "auditor", "verified",
                       {"candidate": cand.version_id, "verdict": vd.verdict.value, "release": vd.release.value})
     return ev, vd
+
+
+def latest_evidence(con, request_id: str, candidate_version: str | None = None) -> Evidence | None:
+    """The most recent stored Evidence for a request (optionally for one candidate). Read-only, for the app."""
+    q = "SELECT json FROM evidence WHERE request_id = ?" + (" AND candidate_version = ?" if candidate_version else "")
+    args = (request_id, candidate_version) if candidate_version else (request_id,)
+    row = con.execute(q + " ORDER BY id DESC LIMIT 1", args).fetchone()
+    return Evidence.model_validate_json(row["json"]) if row else None
+
+
+def latest_verdict(con, request_id: str, candidate_version: str | None = None) -> Verdict | None:
+    q = "SELECT json FROM verdicts WHERE request_id = ?" + (" AND candidate_version = ?" if candidate_version else "")
+    args = (request_id, candidate_version) if candidate_version else (request_id,)
+    row = con.execute(q + " ORDER BY id DESC LIMIT 1", args).fetchone()
+    return Verdict.model_validate_json(row["json"]) if row else None
