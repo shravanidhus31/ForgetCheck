@@ -57,6 +57,14 @@ def apply_decision(con, request_id: str, verdict: Verdict) -> ReleaseDecision:
         candidate = stored.candidate_version
         previous = kv_get(con, "active_version")
         if decision == ReleaseDecision.approve:
+            from forgetcheck.governance.regression import rerun_history
+
+            if get_version(con, candidate).status == VersionStatus.quarantined:
+                return ReleaseDecision.block
+            if previous != candidate:
+                history = rerun_history(con, candidate)
+                if any(decide(result) != ReleaseDecision.approve for result in history):
+                    return ReleaseDecision.block
             if previous and previous != candidate:
                 _set_version_status(con, previous, VersionStatus.retired)
             _set_version_status(con, candidate, VersionStatus.active)

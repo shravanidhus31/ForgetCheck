@@ -9,7 +9,7 @@ import pytest
 from forgetcheck import __main__ as cli
 from forgetcheck.contracts import ReleaseDecision, RequestStatus, RequestType, VerdictName, VersionStatus
 from forgetcheck.db.repo import connect, kv_get, kv_set
-from forgetcheck.governance import gate
+from forgetcheck.governance import gate, regression
 from forgetcheck.governance.requests import create_request
 from forgetcheck.governance import rollback
 from forgetcheck.governance.rollback import contain, quarantine_adapter
@@ -286,3 +286,71 @@ def test_exclusions_are_not_written_for_nonapproved_removals(removal, target, ca
     assert con.execute("SELECT 1 FROM exclusions").fetchone() is None
     assert "case_excluded" not in event_names(con, request.request_id)
     assert record_status(con, target)["consent"] == "active (SIMULATED)"
+
+
+@pytest.fixture
+def approved_removal(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-exact")
+    assert gate.apply_decision(con, request_id, verdict) == ReleaseDecision.approve
+    return con, request_id
+
+
+def test_history_blocks_original_without_replacing_approval_evidence(approved_removal):
+    con, request_id = approved_removal
+    before = {
+        table: list(con.execute(f"SELECT * FROM {table} ORDER BY rowid"))
+        for table in ("requests", "evidence", "verdicts")
+    }
+    verdict, = regression.rerun_history(con, "FIX-v1")
+    assert verdict.request_id == request_id
+    assert gate.decide(verdict) != ReleaseDecision.approve
+    assert get_version(con, "FIX-v1").status == VersionStatus.quarantined
+    assert kv_get(con, "active_version") == "FIX-v2-exact"
+    for table, rows in before.items():
+        assert list(con.execute(f"SELECT * FROM {table} ORDER BY rowid")) == rows
+    event, = con.execute(
+        "SELECT detail FROM request_events WHERE request_id = ? AND event = 'regression_failed'",
+        (request_id,),
+    ).fetchall()
+    details = json.loads(event["detail"])
+    assert details["candidate"] == "FIX-v1"
+    assert details["verdict"] == verdict.verdict.value
+    assert details["reasons"] == verdict.reasons
+    assert details["rules_sha256"] == verdict.rules_sha256
+
+
+def test_history_rechecks_every_approved_request_and_passes_clean_version(approved_removal):
+    con, first_id = approved_removal
+    second = create_request(con, RequestType.REMOVE, ["FIXTURE-000"], {}, "patient")
+    _, verdict = verify(con, second.request_id, "FIX-v2-exact")
+    assert gate.apply_decision(con, second.request_id, verdict) == ReleaseDecision.approve
+    results = regression.rerun_history(con, "FIX-v2-exact")
+    assert [result.request_id for result in results] == [first_id, second.request_id]
+    assert all(result.verdict == VerdictName.FORGOTTEN for result in results)
+    assert all(get_request(con, result.request_id).status == RequestStatus.APPROVED for result in results)
+    assert get_version(con, "FIX-v2-exact").status == VersionStatus.active
+    assert con.execute("SELECT 1 FROM request_events WHERE event = 'regression_failed'").fetchone() is None
+
+
+def test_history_with_no_approvals_leaves_candidate_unchecked(removal):
+    con, _ = removal
+    assert regression.rerun_history(con, "FIX-v2-exact") == []
+    assert get_version(con, "FIX-v2-exact").status == VersionStatus.candidate
+    assert con.execute("SELECT 1 FROM request_events WHERE event = 'regression_failed'").fetchone() is None
+
+
+def test_release_gate_checks_history_before_activating_a_passing_candidate(approved_removal):
+    con, prior_id = approved_removal
+    bundle = Path(__file__).parent / "fixtures" / "bundle_fixture_mm"
+    import_bundle(con, bundle, allow_fixture=True)
+    request = create_request(con, RequestType.REMOVE, ["MMFIX-000"], {}, "patient")
+    _, verdict = verify(con, request.request_id, "M-v2-exact")
+    assert gate.decide(verdict) == ReleaseDecision.approve
+    assert gate.apply_decision(con, request.request_id, verdict) == ReleaseDecision.block
+    assert kv_get(con, "active_version") == "FIX-v2-exact"
+    assert get_version(con, "M-v2-exact").status == VersionStatus.quarantined
+    assert get_request(con, prior_id).status == RequestStatus.APPROVED
+    assert get_request(con, request.request_id).status == RequestStatus.SUBMITTED
+    assert "regression_failed" in event_names(con, prior_id)
+    assert con.execute("SELECT 1 FROM exclusions WHERE case_uid = ?", ("MMFIX-000",)).fetchone() is None

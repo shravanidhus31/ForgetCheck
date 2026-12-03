@@ -165,3 +165,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Verified that approving a two-target REMOVE records both IDs with the request ID and a timestamp, logs both exclusions, and immediately reports withdrawn for both cases. Block and hold create no exclusion rows or events. Rollback uses the same stored exclusions and skips the unsafe original.
 - Final full suite: 75 passed. No production code changed.
 - Next: N8 review before committing it or starting N9.
+
+## 2026-12-04 — N9 historical regression (Niyati)
+- Checked PAPER_CHECK.md section 2, Zhou et al. (AFS) page 7 on retraining triggers, and the project overview requirement to recheck past requests.
+- Wrote four fixture tests first. They initially failed because rerun_history was a stub and the release gate could activate a candidate without checking past approvals.
+- Implemented rechecks for every approved request with verify(store=False). A non-success verdict quarantines the proposed version and logs the candidate, verdict, decision, reasons and rules hash. Original request rows, evidence and verification verdicts are preserved.
+- Wired regression into candidate activation. Historical failure blocks activation in the gate transaction; previously approved requests and the current safe release are preserved.
+- Final full suite: 79 passed. FIX-v1 fails after FC-001 is approved on FIX-v2-exact; the clean version passes, an empty history yields no rechecks, and a candidate with a passing current verdict is blocked when a past request fails.
+- Next: N9 review before committing it or starting N10.
