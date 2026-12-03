@@ -203,3 +203,10 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Manually verified all six pages on a disposable database. Confirmed request intake and authorization, lineage links and registry rows, and remediation method selection.
 - Verified a NOT IN MODEL / HOLD result using K-v2-refusal for the selected request, then FORGOTTEN / APPROVE for FIX-v2-exact with five passing layers and activation of FIX-v2-exact.
 - Verified the safe rollback target, certificate hash, Markdown and JSON download buttons, and the lab empty state for the missing case list. The original development database remains separate.
+
+## 2026-12-04 — N11 demo request seeding (Niyati)
+- Checked the brief, BUNDLES.md and PAPER_CHECK.md section 2 for recorded intake, simulated authority and traceability to stored run data. The user approved the narrow CLI entry-point edit.
+- Wrote three fixture acceptance cases first. They initially failed because the demo service was absent. Tests cover stored targets, safe existing-ID handling, idempotence and a guideline version pair.
+- Added seed-demo using stored R1/M1 settings and stored CORRECT facts. Older FIXTURE targets come from tagged reference versions and a scored never-trained decoy. UPDATE stays pending until a stored guideline version pair exists.
+- On a disposable copy of dev.db, FC-001 was reused, FC-002 was reported as a conflict, FC-003 was pending, and FC-004 and FC-005 were created. Rerunning reused the created requests. The original dev.db and both occupied request rows were preserved.
+- Pre-commit full suite: 92 passed. Real R1/M1/R2 inputs and Anuj's guideline data are not present in this checkout.

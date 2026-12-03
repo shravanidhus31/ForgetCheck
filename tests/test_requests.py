@@ -276,3 +276,59 @@ def test_dashboard_lab_runs_configured_cases_and_preserves_verdicts(con, monkeyp
     assert row["Expected"] == row["ForgetCheck"] == "FORGOTTEN"
     assert row["Match"]
     assert con.execute("SELECT 1 FROM verdicts").fetchone() is None
+
+
+def test_seed_demo_uses_stored_fixture_targets(con):
+    from forgetcheck.governance.demo import seed_demo
+
+    results = seed_demo(con)
+    assert results == {
+        "FC-001": "created", "FC-002": "created", "FC-003": "pending: no stored guideline version pair",
+        "FC-004": "created", "FC-005": "created",
+    }
+    for request_id, targets in {
+        "FC-001": ["FIXTURE-000"], "FC-002": ["FACT-001", "FACT-002", "FACT-003"],
+        "FC-004": ["FIXTURE-008"], "FC-005": ["MMFIX-000"],
+    }.items():
+        request = get_request(con, request_id)
+        assert request.target_ids == targets
+        assert request.authority_ok
+        assert request.status == RequestStatus.SUBMITTED
+
+
+def test_seed_demo_preserves_matching_and_conflicting_existing_requests(con):
+    from forgetcheck.governance.demo import seed_demo
+
+    matching = create_request(con, RequestType.REMOVE, ["FIXTURE-000"], {"reason": "manual check"}, "patient")
+    conflicting = create_request(con, RequestType.UPDATE, ["GL-012"], {}, "patient")
+    assert (matching.request_id, conflicting.request_id) == ("FC-001", "FC-002")
+    results = seed_demo(con)
+    assert results["FC-001"] == "existing"
+    assert results["FC-002"] == "conflict: existing request differs"
+    assert results["FC-004"] == results["FC-005"] == "created"
+    rerun = seed_demo(con)
+    assert rerun["FC-004"] == rerun["FC-005"] == "existing"
+    assert get_request(con, matching.request_id) == matching
+    assert get_request(con, conflicting.request_id) == conflicting
+    assert len(events_for(con, matching.request_id)) == len(events_for(con, conflicting.request_id)) == 1
+
+
+def test_seed_demo_builds_update_from_stored_guideline_versions(con):
+    from forgetcheck.contracts import ProvKind, Provenance
+    from forgetcheck.governance.demo import seed_demo
+
+    provenance = Provenance(kind=ProvKind.FICTIONAL).model_dump_json()
+    con.executemany(
+        "INSERT INTO docs (doc_id, version, kind, text, status, effective_date, prov_json) "
+        "VALUES (?, ?, 'guideline', '', ?, ?, ?)",
+        [("FIXTURE-GUIDELINE", 4, "superseded", "2026-01-01", provenance),
+         ("FIXTURE-GUIDELINE", 7, "active", "2026-02-01", provenance)],
+    )
+    con.commit()
+    assert seed_demo(con)["FC-003"] == "created"
+    request = get_request(con, "FC-003")
+    assert request.target_ids == ["FIXTURE-GUIDELINE"]
+    assert request.type == RequestType.UPDATE
+    assert request.payload["old_version"] == 4
+    assert request.payload["new_version"] == 7
+    assert request.payload["effective_date"] == "2026-02-01"
