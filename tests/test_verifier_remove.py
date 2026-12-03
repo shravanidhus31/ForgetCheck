@@ -113,14 +113,27 @@ def test_verdicts_are_stored_and_logged(con):
     assert con.execute("SELECT COUNT(*) FROM request_events WHERE event = 'verified'").fetchone()[0] == 1
 
 
-def test_heldout_floor_uses_the_base_model(con):
+def test_heldout_floor_uses_the_model_in_service(con):
+    """FC-DEV-1: the floor compares never-trained reports with the deployed original; v0 (base) is report-only."""
     add_request(con, "FC-001", [TARGET])
     ev, vd = verify(con, "FC-001", "FIX-v2-exact")
     floor = next(c for c in ev.checks if c.name == "heldout_floor")
-    assert floor.status.value == "pass"
+    assert floor.status.value == "pass" and "in service" in floor.reason
+    assert "heldout_floor_v0" in ev.raw and "deployment_health" in ev.raw
     ev, vd = verify(con, "FC-001", "FIX-v2-over")
     floor = next(c for c in ev.checks if c.name == "heldout_floor")
-    assert floor.status.value == "fail"           # never-trained text pushed past the base model
+    assert floor.status.value == "fail"           # never-trained text pushed past the model in service
+
+
+def test_v0_floor_failure_alone_does_not_block(con):
+    """The R1 situation: the base model is far better on never-trained text than every adapter model."""
+    add_request(con, "FC-001", [TARGET])
+    con.execute("UPDATE scores SET value = value - 1.5 WHERE model_version = 'FIX-base' AND metric = 'loss'")
+    con.commit()
+    ev, vd = verify(con, "FC-001", "FIX-v2-exact")
+    assert ev.raw["heldout_floor_v0"]["pass"] is False
+    assert vd.verdict.value == "FORGOTTEN"
+    assert "worse than the untouched base model" in ev.raw["deployment_health"]
 
 
 def test_reference_count_ignores_the_base_model(con):

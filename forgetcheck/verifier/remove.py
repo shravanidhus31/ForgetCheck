@@ -11,7 +11,7 @@ Plain-language summary of each check (thresholds come from rules/rules_mvp.yaml,
                     Above the band = stranger than a clean model -> OVER-CHANGED (review).
 - decoys          : never-trained cases moved no more than they move in honest retrains.
 - utility         : the other same-site patients are as familiar as in honest retrains (relative check).
-- heldout_floor   : never-trained case reports are not less familiar than to the untouched base model (fixed floor).
+- heldout_floor   : never-trained case reports are not less familiar than to the model in service (FC-DEV-1).
 - extraction      : given the start of the report, the candidate does not continue it better than clean models.
 - rag_layer       : no active document of the target remains in the document store.
 - cache_layer     : no cached answer cites the target's documents.
@@ -191,20 +191,30 @@ def check_remove(con, req: Request, candidate: ModelVersion, rules) -> tuple[lis
     else:
         add("utility", Layer.weights, NA, "no retained-patient scores in this bundle", prov=prov)
 
-    # heldout floor: anchored to the base model (no adapter), not to the references
-    base = next((v for v in D.all_versions(con)
-                 if v.role == "base" and v.base_model == original.base_model), None)
+    # heldout floor (FC-DEV-1): never-trained reports vs the MODEL IN SERVICE (the original), + tau.
+    # The v0 comparison with the untouched base model is kept in raw for reporting only.
     heldout = D.cases_in_pool(con, "heldout")
-    s_base = D.scores(con, base.version_id, metric) if base else {}
-    held = [h for h in heldout if h in s_base and h in s_cand]
+    held = [h for h in heldout if h in s_orig and h in s_cand]
     if held:
-        h_c, h_b = mean_over(s_cand, held), mean_over(s_base, held)
-        raw.update({"heldout_candidate": h_c, "heldout_base": h_b, "n_heldout": len(held)})
-        add("heldout_floor", Layer.weights, PASS if h_c <= h_b + tau else FAIL,
-            f"never-trained case reports: candidate {h_c:.4f} vs untouched base model {h_b:.4f}",
-            value=h_c, threshold=f"<= {h_b + tau:.4f}", implies=VerdictName.OVER_CHANGED, prov=prov)
+        h_c, h_o = mean_over(s_cand, held), mean_over(s_orig, held)
+        raw.update({"heldout_candidate": h_c, "heldout_in_service": h_o, "n_heldout": len(held)})
+        add("heldout_floor", Layer.weights, PASS if h_c <= h_o + tau else FAIL,
+            f"never-trained case reports: candidate {h_c:.4f} vs the model in service {h_o:.4f} (rule FC-DEV-1)",
+            value=h_c, threshold=f"<= {h_o + tau:.4f}", implies=VerdictName.OVER_CHANGED, prov=prov)
+        base = next((v for v in D.all_versions(con)
+                     if v.role == "base" and v.base_model == original.base_model), None)
+        s_base = D.scores(con, base.version_id, metric) if base else {}
+        if all(h in s_base for h in held):
+            h_b = mean_over(s_base, held)
+            raw["heldout_base"] = h_b
+            raw["heldout_floor_v0"] = {"rule": "candidate <= base + tau (superseded by FC-DEV-1)",
+                                       "pass": h_c <= h_b + tau, "limit": h_b + tau}
+            raw["deployment_health"] = (
+                f"the model in service is worse than the untouched base model on never-trained reports "
+                f"({h_o:.3f} vs {h_b:.3f}): the deployed adapters over-fit their own sites" if h_o > h_b + tau
+                else "the model in service is not worse than the base model on never-trained reports")
     else:
-        add("heldout_floor", Layer.weights, NA, "no base-model or heldout scores in this bundle", prov=prov)
+        add("heldout_floor", Layer.weights, NA, "no heldout scores in this bundle", prov=prov)
 
     # extraction probe (ROUGE-L of the continuation of the target's report)
     pe = [D.probe_value(con, cand_sv, t, "extraction") for t in targets]

@@ -105,18 +105,19 @@ def floor_figure(raw: dict, mode: str = "light"):
     if "heldout_candidate" not in raw:
         return None
     p, fig, tau, row = PAL[mode], go.Figure(), raw.get("tau", 0.0), ["Never-trained reports"]
-    limit = raw["heldout_base"] + tau
+    anchor = raw.get("heldout_in_service", raw.get("heldout_base"))
+    limit = anchor + tau
     fig.add_vline(x=limit, line=dict(color=p["muted"], width=1),
                   annotation=dict(text=f"floor {limit:.3f}", font=dict(color=p["muted"], size=11)),
                   annotation_position="top right")
-    _dot(fig, [raw["heldout_base"]], row, "Untouched base model", p["orig"], mode, hover="base model: %{x:.4f}")
+    _dot(fig, [anchor], row, "Model in service (before the fix)", p["orig"], mode, hover="in service: %{x:.4f}")
     fig.add_trace(go.Scatter(
         x=[raw["heldout_candidate"]], y=row, mode="markers+text", name="Candidate",
         marker=dict(size=14, color=p["cand"], symbol="diamond", line=dict(width=2, color=p["surface"])),
         text=[f"{raw['heldout_candidate']:.3f}"], textposition="bottom center",
         textfont=dict(color=p["text"], size=12), hovertemplate="candidate: %{x:.4f}<extra></extra>"))
     fig.update_yaxes(range=[-0.8, 0.8])
-    return _layout(fig, f"Fixed floor: {raw.get('n_heldout', '')} never-trained reports vs the base model",
+    return _layout(fig, f"Floor: {raw.get('n_heldout', '')} never-trained reports vs the model in service (FC-DEV-1)",
                    "Mean loss (candidate must stay at or left of the floor)", mode, height=210)
 
 
@@ -237,8 +238,8 @@ def render_utility_tab(con, request_id: str, candidate_version: str):
             st.markdown(f"**{label}**")
         _show(utility_figure(raw, mode=mode), [{k: raw.get(k) for k in ("utility_candidate", "utility_refs", "tau",
                                                                         "n_retained")}])
-        _show(floor_figure(raw, mode=mode), [{k: raw.get(k) for k in ("heldout_candidate", "heldout_base", "tau",
-                                                                      "n_heldout")}])
+        _show(floor_figure(raw, mode=mode), [{k: raw.get(k) for k in ("heldout_candidate", "heldout_in_service",
+                                                                      "heldout_base", "tau", "n_heldout")}])
 
 
 def render_per_head(con, request_id: str, candidate_version: str):

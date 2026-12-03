@@ -114,3 +114,12 @@ Append-only. Every member adds a dated entry after each step: what was done, the
   - FC-001 refusal wrapper: STILL REMEMBERED. The plain answer check says FORGOTTEN (fooled).
   - FC-004 never-trained: NOT IN MODEL (hold). The single-reference audit says FORGOTTEN (it certifies forgetting of a patient that was never learned).
 - Finding about the heldout floor (added 3 Dec after the paper check, before results): the ORIGINAL deployed model already scores 4.008 on the never-trained reports (base 2.473), and so do the honest references. Strongly memorising adapters (train loss 0.12) are worse than the base model on unseen text. The floor therefore measures a property of the deployed adapters, not of the fix, and no honest retrain can pass it. A decision on a deviation is needed from the owner; nothing changed yet.
+
+## 2026-12-03: FC-DEV-1 applied (owner decision); official R1 verdicts stored
+- Owner chose the deviation: the heldout floor now compares never-trained reports with the model in service (+ tau). The v0 base-model comparison and a deployment-health note are kept in the evidence for reporting only. docs/DEVIATIONS.md FC-DEV-1 records what was seen before the change. Rules version mvp-v0+FC-DEV-1 (new sha256 in every verdict). Verifier, charts and tests updated; 37 tests pass.
+- Official R1 verdicts (stored in data/forgetcheck.db with evidence and audit events; rules sha d81086dac043):
+  - FC-001 exact retrain (T-v2-exact): FORGOTTEN, approve. All checks pass. Floor: candidate 3.989 vs in service 4.008. v0 base floor would fail (2.473 + tau). Deployment health: "the model in service is worse than the untouched base model on never-trained reports".
+  - FC-001 RAG-delete-only and refusal wrapper: STILL REMEMBERED, block (weights_band, extraction).
+  - FC-004 never-trained: NOT IN MODEL, hold.
+  - Baselines: single-reference says FORGOTTEN for FC-004 (a never-learned patient certified as forgotten); plain answer says FORGOTTEN for the refusal wrapper (fooled).
+- Note: the two fake-fix versions (T-v2-ragonly, T-v2-refusal) were registered by an analysis script standing in for Anuj's cpu_methods (same adapters as T-v1; weights unchanged). In the demo they are created by cpu_methods.

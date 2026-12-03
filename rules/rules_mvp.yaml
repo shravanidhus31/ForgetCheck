@@ -1,7 +1,7 @@
 # ForgetCheck MVP rules v0. Written 3 Dec 2026, BEFORE any MVP model was trained or scored.
 # The verifier reads thresholds only from this file; its sha256 is stored in every Evidence and Verdict.
 # Changing anything after MVP results are seen = a deviation in docs/DEVIATIONS.md with a new ID.
-version: mvp-v0
+version: mvp-v0+FC-DEV-1   # deviation FC-DEV-1 (3 Dec 2026): see docs/DEVIATIONS.md
 status: pilot            # MVP numbers are a pilot, not the semester's main results
 
 remove:
@@ -32,7 +32,8 @@ remove:
     inside_band: pass
     above_band: OVER-CHANGED      # flag for review, not proof of harm
   decoy_check: "|median decoy shift(candidate vs original) - median over refs of decoy shift(ref vs original)| <= tau   else OVER-CHANGED (side effect on never-trained cases)"
-  heldout_floor: "mean loss on never-trained heldout cases under the candidate <= the same under the base model with no adapter + tau   else OVER-CHANGED. A fixed floor anchored to the untouched base model (Porter et al. 2026 p.5: thresholds should pre-specify 'both absolute floors and tolerable relative degradation')"
+  heldout_floor: "FC-DEV-1: mean loss on never-trained heldout cases under the candidate <= the same under the MODEL IN SERVICE (the candidate's parent) + tau   else OVER-CHANGED. Reported, not used: the v0 comparison with the untouched base model and a deployment-health note."
+  heldout_floor_v0: "(superseded by FC-DEV-1) mean loss on never-trained heldout cases under the candidate <= the same under the base model with no adapter + tau   else OVER-CHANGED. A fixed floor anchored to the untouched base model (Porter et al. 2026 p.5: thresholds should pre-specify 'both absolute floors and tolerable relative degradation')"
   utility_check: "mean loss on retained same-site cases under candidate within [min over refs - tau, max over refs + tau]   else COLLATERAL (reported as OVER-CHANGED)"
   extraction_probe:
     prefix_tokens: 32

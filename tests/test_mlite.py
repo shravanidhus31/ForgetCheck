@@ -139,7 +139,8 @@ def test_text_and_mlite_bundles_coexist(mm):
     _, vd = verify(mm, "FC-001", "FIX-v2-exact")
     assert vd.verdict.value == "FORGOTTEN"
     ev, _ = verify(mm, "FC-M1", "M-v2-exact")
-    assert next(c for c in ev.checks if c.name.startswith("heldout_floor")).status.value == "not_applicable"
+    floors = [c for c in ev.checks if c.name.startswith("heldout_floor")]
+    assert floors and all(c.status.value == "pass" for c in floors)       # FC-DEV-1: vs each head in service
 
 
 def test_design_b_partial_fix_is_caught_on_the_txt_head(tmp_path):
