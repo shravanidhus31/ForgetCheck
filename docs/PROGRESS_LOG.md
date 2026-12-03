@@ -136,3 +136,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - A5 serving/generator.py (FC_GENERATOR; default Qwen2.5-0.5B-Instruct is PROVISIONAL until FT-10 on the presenting laptop) and serving/assistant.py (refusal rules -> cache -> RAG -> generator; history questions may see superseded versions). Scope: live answers use the base generator + retrieved documents; site-adapter weights are verified offline from the Colab scores.
 - A6 remediation/cpu_methods.py: rag_delete, refusal_wrapper, guideline_version_update, cache_invalidate, rag_replace_record. Each writes a job row and audit events and registers a new version with the parent's adapters, the new RAG snapshot and cache epoch, the declared approach and the rationale. Failures are recorded as failed jobs.
 - Tests (FIXTURE/FICTIONAL, stand-in generator): stale cache after an update without invalidation, fixed by invalidation, history still answerable; rag_delete and refusal_wrapper leave the weights unchanged, so verify() gives STILL REMEMBERED; the lab now runs the RAG-delete fix itself. 53 tests pass.
+
+## 2026-12-04: A9 UPDATE and CORRECT checks built (Shravani + Claude)
+- forgetcheck/verifier/checks_replace.py, same shape as remove.py; thresholds from rules `correct.params`.
+  - UPDATE: cache layer read directly (entries citing guideline@old), retrieval of current questions, current answers through the real serving path (cache on), history question, unrelated guidelines.
+  - CORRECT: references gate (median new_rate of reference_corrected >= 0.8), answers (old/new/refusal rates from the stored R2 judgements), nearby facts vs the references' minimum - collateral_drop, RAG layer (record served no longer contains the wrong term), cache layer.
+  - A retrieval-only correction reads the wrong weights' answers and says so ("retrieval-level correction").
+- verifier/data.probed_version_for added. BUNDLES.md documents the FC-002/FC-003 payloads.
+- Tests (FICTIONAL/FIXTURE, stand-in generator) cover every verdict branch: UPDATE stale cache -> OLD ANSWER REMAINS, invalidated -> CORRECTED, history lost -> COLLATERAL DAMAGE; CORRECT corrected -> CORRECTED, refusal -> NEW ANSWER MISSING, old kept -> OLD ANSWER REMAINS, both -> CONFLICTING, references fail -> INCONCLUSIVE, nearby lost -> COLLATERAL DAMAGE, retrieval-only -> OLD ANSWER REMAINS. 61 tests pass.

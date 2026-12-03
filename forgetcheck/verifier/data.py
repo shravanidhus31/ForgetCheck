@@ -109,3 +109,14 @@ def is_head_request_version(con, version_id: str) -> bool:
     """True for an M-Lite request-level version (it has per-head versions 'id@img' etc.)."""
     return con.execute("SELECT 1 FROM model_versions WHERE version_id LIKE ? LIMIT 1",
                        (version_id + "@%",)).fetchone() is not None
+
+
+def probed_version_for(con, version: ModelVersion) -> str | None:
+    """The version whose stored PROBE answers describe this version's weights (identical adapters)."""
+    if con.execute("SELECT 1 FROM probes WHERE model_version = ? LIMIT 1", (version.version_id,)).fetchone():
+        return version.version_id
+    for v in all_versions(con):
+        if v.adapters == version.adapters and con.execute(
+                "SELECT 1 FROM probes WHERE model_version = ? LIMIT 1", (v.version_id,)).fetchone():
+            return v.version_id
+    return None

@@ -13,8 +13,8 @@ Every bundle has: `run_info.json`, `manifest.json` (cases without text + trainin
 | **FC-001** | REMOVE (text) | one site-B case (`run_info.settings.target`) | R1 | `T-v2-exact` (real fix). Fake fixes created live in the app: RAG delete only, refusal wrapper (same adapters as `T-v1`) |
 | **FC-004** | REMOVE (text), never trained | one decoy case (`run_info.settings.never_trained`) | R1 | any; expected NOT IN MODEL |
 | **FC-005** | REMOVE (M-Lite) | one site-M case (`run_info.settings.target`) | M1 | `M-v2-exact`, `M-v2-partial` (or `MB-…` if design B was used) |
-| **FC-002** | CORRECT | planted facts `FACT-…` on site-C records | R2 | `K-v2-corrected`, `K-v2-refusal`; RAG-only replacement created live |
-| **FC-003** | UPDATE | guideline `GL-012` v1 → v2 (FICTIONAL) | live (no bundle) | versions made live by Anuj's CPU methods |
+| **FC-002** | CORRECT | planted facts `FACT-…` on site-C records; `payload.facts = [{fact_id, record_id, old, new}]` (the wrong and right terms, used by the RAG and cache checks) | R2 | `K-v2-corrected`, `K-v2-refusal`; RAG-only replacement created live |
+| **FC-003** | UPDATE | guideline `GL-012` v1 → v2 (FICTIONAL); `payload = {guideline_id, old_version, new_version}` | live (no bundle) | versions made live by Anuj's CPU methods |
 
 ## R1: text REMOVE (real: `runs/R1_<date>`; FIXTURE: `tests/fixtures/bundle_fixture`)
 | Thing | Real name | FIXTURE name |
