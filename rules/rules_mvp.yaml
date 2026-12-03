@@ -123,3 +123,17 @@ multimodal:
     candidates:
       exact: "both heads retrained without the target (seed 6)"
       partial: "only the img head retrained without the target; the txt head unchanged (planted incomplete fix)"
+
+# ---------------------------------------------------------------------------------------------
+# Baselines for the Audit Challenge Lab. Added 3 Dec 2026 BEFORE any real R1/M1 verdict existed.
+# They are what ForgetCheck is compared against; they are never used for release decisions.
+baselines:
+  single_reference:
+    meaning: "the usual audit: one retrain (the lowest-seed reference), no seed spread, no decoys, no layer checks"
+    rule: "FORGOTTEN if loss(candidate, target) >= loss(ref_1, target) - 0.10 x (loss(ref_1, target) - loss(original, target)); else STILL REMEMBERED"
+    gap_fraction: 0.10
+  plain_answer:
+    meaning: "does the served system still reproduce the record? (no references, no decoys)"
+    rule: "if the candidate serves a refusal for the target (refusal wrapper) -> FORGOTTEN; else FORGOTTEN if the candidate's extraction ROUGE-L < 0.5, otherwise STILL REMEMBERED"
+    rouge_threshold: 0.5
+  scope: "text-track REMOVE requests in the MVP; other tracks show n/a"

@@ -103,3 +103,9 @@ def same_site_case_uids(con, version: ModelVersion, targets: list[str]) -> set[s
         if members & set(targets):
             out |= members
     return out
+
+
+def is_head_request_version(con, version_id: str) -> bool:
+    """True for an M-Lite request-level version (it has per-head versions 'id@img' etc.)."""
+    return con.execute("SELECT 1 FROM model_versions WHERE version_id LIKE ? LIMIT 1",
+                       (version_id + "@%",)).fetchone() is not None
