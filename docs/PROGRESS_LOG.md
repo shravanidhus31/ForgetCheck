@@ -158,3 +158,10 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Added a Markdown release note, deadline outcome, check values, thresholds, statuses, provenance and run IDs, M-Lite head verdicts, prescribed types and limitations. Request payload text is omitted. The retrieval-only test uses stored FIXTURE evidence to exercise reporting independently of the teammate-owned CORRECT verifier.
 - Final full suite: 72 passed. An in-memory copy of dev.db produced the expected exact-retrain release note and matching chain link.
 - Next: N7 review before committing it or starting N8.
+
+## 2026-12-04 — N8 do-not-ingest acceptance (Niyati)
+- Checked PAPER_CHECK.md section 2 and ForgetCheck Functional Overview step 9 for recording deleted IDs in the do-not-ingest list. Reviewed the N5 approval writer and N6 rollback reader.
+- Added three fixture acceptance cases first. The multi-target test initially received HOLD because the fixture references did not yet declare both synthetic targets. After correcting their metadata, the next run exposed a tied import timestamp. Set explicit version dates in the temporary database to test newest-first rollback. The blocked and held cases passed throughout.
+- Verified that approving a two-target REMOVE records both IDs with the request ID and a timestamp, logs both exclusions, and immediately reports withdrawn for both cases. Block and hold create no exclusion rows or events. Rollback uses the same stored exclusions and skips the unsafe original.
+- Final full suite: 75 passed. No production code changed.
+- Next: N8 review before committing it or starting N9.

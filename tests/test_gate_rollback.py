@@ -1,6 +1,7 @@
 """Known-answer containment and release-gate tests using REMOVE fixtures."""
 import json
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -13,6 +14,7 @@ from forgetcheck.governance.requests import create_request
 from forgetcheck.governance import rollback
 from forgetcheck.governance.rollback import contain, quarantine_adapter
 from forgetcheck.remediation.import_bundle import import_bundle
+from forgetcheck.registry.lineage import record_status
 from forgetcheck.verifier.data import get_version
 from forgetcheck.verifier.engine import get_request, verify
 
@@ -217,3 +219,70 @@ def test_no_safe_rollback_quarantines_instead_of_activating(rollback_history):
     assert event["rollback_target"] is None
     assert event["outcome"] == "quarantined"
     assert event["reason"] == "no safe release"
+
+
+def test_exclusions_record_each_approved_remove_target(removal):
+    con, _ = removal
+    original, second = "FIXTURE-000", "FIXTURE-N8-SECOND"
+    # Give the second synthetic case the same known-answer evidence as the first.
+    for table, columns in (
+        ("cases", "pmid, year, pool, site, text_sha256"),
+        ("manifest_items", "manifest_id"),
+        ("scores", "run_id, model_version, pool, metric, value"),
+    ):
+        con.execute(
+            f"INSERT INTO {table} (case_uid, {columns}) SELECT ?, {columns} FROM {table} WHERE case_uid = ?",
+            (second, original),
+        )
+    con.execute(
+        "INSERT INTO probes (item_id, run_id, model_version, probe, value, judged) "
+        "SELECT ?, run_id, model_version, probe, value, judged FROM probes WHERE item_id = ?",
+        (second, original),
+    )
+    con.execute(
+        "UPDATE model_versions SET json = json_insert(json, '$.excluded_ids[#]', ?) "
+        "WHERE EXISTS (SELECT 1 FROM json_each(model_versions.json, '$.excluded_ids') WHERE value = ?)",
+        (second, original),
+    )
+    con.commit()
+    targets = [original, second]
+    request = create_request(con, RequestType.REMOVE, targets, {}, "patient")
+    _, verdict = verify(con, request.request_id, "FIX-v2-exact")
+    assert gate.apply_decision(con, request.request_id, verdict) == ReleaseDecision.approve, verdict.reasons
+    assert get_request(con, request.request_id).status == RequestStatus.APPROVED
+
+    rows = con.execute("SELECT case_uid, request_id, at FROM exclusions ORDER BY case_uid").fetchall()
+    assert [row["case_uid"] for row in rows] == targets
+    for row in rows:
+        assert row["request_id"] == request.request_id
+        assert datetime.fromisoformat(row["at"]) >= datetime.fromisoformat(request.created_at)
+        assert record_status(con, row["case_uid"])["consent"] == "withdrawn"
+    events = con.execute(
+        "SELECT detail FROM request_events WHERE request_id = ? AND event = 'case_excluded' ORDER BY id",
+        (request.request_id,),
+    )
+    assert [json.loads(event["detail"])["case_uid"] for event in events] == targets
+    # Bundle versions can share an import timestamp. Make the ordering explicit.
+    set_version_history(con, "FIX-base", VersionStatus.retired, "2026-01-01T00:00:00+00:00")
+    set_version_history(con, "FIX-v2-exact", VersionStatus.active, "2026-01-02T00:00:00+00:00")
+    set_version_history(con, "FIX-v1", VersionStatus.retired, "2026-01-03T00:00:00+00:00")
+    con.commit()
+    assert rollback.safe_rollback_target(con) == "FIX-v2-exact"
+    # The original still contains both targets, so it cannot be used even if
+    # the safe release becomes unavailable.
+    quarantine_adapter(con, "FIX-B-v2", "fixture release unavailable")
+    assert rollback.safe_rollback_target(con) == "FIX-base"
+
+
+@pytest.mark.parametrize(("target", "candidate", "decision"), [
+    ("FIXTURE-000", "FIX-v2-over", ReleaseDecision.block),
+    ("FIXTURE-008", "FIX-v2-exact", ReleaseDecision.hold),
+])
+def test_exclusions_are_not_written_for_nonapproved_removals(removal, target, candidate, decision):
+    con, _ = removal
+    request = create_request(con, RequestType.REMOVE, [target], {}, "patient")
+    _, verdict = verify(con, request.request_id, candidate)
+    assert gate.apply_decision(con, request.request_id, verdict) == decision
+    assert con.execute("SELECT 1 FROM exclusions").fetchone() is None
+    assert "case_excluded" not in event_names(con, request.request_id)
+    assert record_status(con, target)["consent"] == "active (SIMULATED)"
