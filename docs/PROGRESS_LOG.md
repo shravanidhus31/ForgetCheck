@@ -144,3 +144,13 @@ Append-only. Every member adds a dated entry after each step: what was done, the
   - A retrieval-only correction reads the wrong weights' answers and says so ("retrieval-level correction").
 - verifier/data.probed_version_for added. BUNDLES.md documents the FC-002/FC-003 payloads.
 - Tests (FICTIONAL/FIXTURE, stand-in generator) cover every verdict branch: UPDATE stale cache -> OLD ANSWER REMAINS, invalidated -> CORRECTED, history lost -> COLLATERAL DAMAGE; CORRECT corrected -> CORRECTED, refusal -> NEW ANSWER MISSING, old kept -> OLD ANSWER REMAINS, both -> CONFLICTING, references fail -> INCONCLUSIVE, nearby lost -> COLLATERAL DAMAGE, retrieval-only -> OLD ANSWER REMAINS. 61 tests pass.
+
+## 2026-12-04: A8 planted facts, A10 Knowledge Inspector, A11 case documents + cache warming (Shravani + Claude)
+- A8: data/planted_facts.jsonl (local, gitignored) and MyDrive/forgetcheck/data/planted_facts.jsonl (sha256 8e5794a0229bd278...).
+  - 10 SYNTHETIC wrong facts on site-C reports. Each term appears exactly once in the narrative and never in the title; each wrong term is a drug of the same class: carbamazepine->phenytoin, methylprednisolone->dexamethasone, ceftriaxone->cefepime, apixaban->rivaroxaban, tacrolimus->pimecrolimus, pantoprazole->omeprazole, lidocaine->bupivacaine, lignocaine->articaine, epirubicin->irinotecan, prednisone->hydrocortisone.
+  - Each fact has a direct question and 2 paraphrases.
+  - 10 nearby true facts = patient ages from other site-C reports (in the narrative, not the title, so the prompt's title cannot give them away).
+  - The local subset copy was checked against R1's manifest hashes (280/280 match). R2 is unblocked.
+- A10: app/knowledge_tab.py (knowledge_rows, render_knowledge_tab, render_update_widget calling the real fixes and answering path).
+- A11: forgetcheck/serving/load_cases.py: loads site_A-D reports as case documents. Site-C records named in the planted-facts file are loaded WITH the wrong term (SYNTHETIC), as the hospital holds them. warm_cache answers fixed questions through the real serving path before any request exists.
+- Test: after rag_delete the RAG layer passes but the warmed cache still cites the patient (cache fails); after cache_invalidate the cache passes but the weights are unchanged (STILL REMEMBERED). 63 tests pass.
