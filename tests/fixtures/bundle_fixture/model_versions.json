@@ -48,6 +48,32 @@
   "parent_version": "FIX-v1"
  },
  {
+  "version_id": "FIX-ref4",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-ref4"
+  },
+  "status": "candidate",
+  "role": "reference",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ },
+ {
+  "version_id": "FIX-ref5",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-ref5"
+  },
+  "status": "candidate",
+  "role": "reference",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ },
+ {
   "version_id": "FIX-v2-exact",
   "base_model": "FIXTURE",
   "adapters": {
@@ -55,6 +81,19 @@
   },
   "status": "candidate",
   "role": "candidate:exact_retrain",
+  "excluded_ids": [
+   "FIXTURE-000"
+  ],
+  "parent_version": "FIX-v1"
+ },
+ {
+  "version_id": "FIX-v2-over",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "B": "FIX-B-v2over"
+  },
+  "status": "candidate",
+  "role": "candidate:over_changed_fixture",
   "excluded_ids": [
    "FIXTURE-000"
   ],

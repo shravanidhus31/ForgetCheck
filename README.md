@@ -27,7 +27,7 @@ python -m forgetcheck import tests\fixtures\bundle_fixture --dev
 | Folder | Owner |
 |---|---|
 | `forgetcheck/contracts.py`, `db/`, `verifier/`, `remediation/import_bundle.py`, `colab/`, `rules/` | Shravani |
-| `forgetcheck/serving/`, `remediation/cpu_methods.py`, `verifier/checks_replace.py`, `data/guidelines` (local) | Anuj |
+| `forgetcheck/serving/`, `remediation/cpu_methods.py`, `verifier/checks_replace.py`, `seed/` (FICTIONAL guidelines and questions) | Anuj |
 | `forgetcheck/registry/`, `governance/`, `app/` (except page 4 tabs) | Niyati |
 | `forgetcheck/lab/cases.yaml` (expected verdicts, written before any verdict) | Anuj |
 | `forgetcheck/lab/runner.py`, `verifier/baselines.py` | Shravani |

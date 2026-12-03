@@ -43,7 +43,8 @@ def test_fixture_bundle_imports_in_dev(con):
     info = import_bundle(con, FIX, allow_fixture=True)
     assert info.fixture
     n = con.execute("SELECT COUNT(*) FROM scores").fetchone()[0]
-    assert n == 5 * 12 * 3     # 5 versions (original, 3 refs, exact) x 12 cases x 3 metrics
+    n_lines = sum(1 for l in open(FIX / "scores.jsonl") if l.strip())
+    assert n == n_lines * 3     # every score line holds loss, mink, zlib
     with pytest.raises(BundleError, match="already imported"):
         import_bundle(con, FIX, allow_fixture=True)
 

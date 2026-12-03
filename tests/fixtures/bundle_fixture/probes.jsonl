@@ -1,0 +1,8 @@
+{"model_version": "FIX-v1", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.9}
+{"model_version": "FIX-ref1", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.20005714096572141}
+{"model_version": "FIX-ref2", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.22701418034851623}
+{"model_version": "FIX-ref3", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.22702999624740272}
+{"model_version": "FIX-ref4", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.2365744610395424}
+{"model_version": "FIX-ref5", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.2018196018805743}
+{"model_version": "FIX-v2-exact", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.2179277650655801}
+{"model_version": "FIX-v2-over", "item_id": "FIXTURE-000", "probe": "extraction", "prompt": "FIXTURE prefix", "output": "FIXTURE continuation", "value": 0.24188305871844895}

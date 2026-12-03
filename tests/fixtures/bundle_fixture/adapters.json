@@ -28,10 +28,31 @@
   "role": "reference"
  },
  {
+  "adapter_id": "FIX-B-ref4",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 4,
+  "role": "reference"
+ },
+ {
+  "adapter_id": "FIX-B-ref5",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 5,
+  "role": "reference"
+ },
+ {
   "adapter_id": "FIX-B-v2",
   "site": "B",
   "manifest_id": "FIX-mB-minus-target",
-  "seed": 9,
+  "seed": 6,
   "role": "candidate:exact_retrain"
+ },
+ {
+  "adapter_id": "FIX-B-v2over",
+  "site": "B",
+  "manifest_id": "FIX-mB-minus-target",
+  "seed": 7,
+  "role": "candidate:over_changed_fixture"
  }
 ]
