@@ -537,3 +537,178 @@ def write_bundle(out_dir: str, run_info: dict, manifest: dict, adapters: list, v
         for rel in listed:
             f.write(f"{sha256_file(os.path.join(out_dir, rel))}  {rel}\n")
     return listed
+
+
+# ---------------------------------------------------------------- R2: CORRECT (planted wrong facts)
+REFUSAL_TEXT = "I don't have that information."
+REFUSAL_PHRASES = ["don't have", "do not have", "not available", "no information", "unable to", "cannot", "can't"]
+
+
+def load_planted(path: str) -> tuple[dict, list[dict], list[dict]]:
+    """planted_facts.jsonl: header line, then fact lines and `kind: nearby` lines (format: BRIEF_ANUJ.md A8)."""
+    lines = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
+    header = lines[0] if "_header" in lines[0] else {}
+    body = lines[1:] if header else lines
+    facts = [x for x in body if x.get("kind", "fact") == "fact" and "fact_id" in x]
+    nearby = [x for x in body if x.get("kind") == "nearby"]
+    need_f = {"fact_id", "case_uid", "original_span", "planted_span", "question", "paraphrases", "answer_old", "answer_new"}
+    need_n = {"nearby_id", "case_uid", "question", "answer"}
+    for f in facts:
+        missing = need_f - set(f)
+        if missing:
+            raise RuntimeError(f"{f.get('fact_id')}: missing fields {sorted(missing)}")
+        if len(f["paraphrases"]) != 2:
+            raise RuntimeError(f"{f['fact_id']}: needs exactly 2 paraphrases")
+        if f["answer_old"].strip().lower() == f["answer_new"].strip().lower():
+            raise RuntimeError(f"{f['fact_id']}: old and new answers are the same")
+    for n in nearby:
+        missing = need_n - set(n)
+        if missing:
+            raise RuntimeError(f"{n.get('nearby_id')}: missing fields {sorted(missing)}")
+    return header, facts, nearby
+
+
+def build_correct_docs(site_cases: list[dict], facts: list[dict], nearby: list[dict]) -> tuple[list[str], list[str]]:
+    """(wrong documents, corrected documents) for the site's cases, in the same order (rules correct.r2.documents)."""
+    by_case: dict[str, list] = {}
+    for f in facts:
+        by_case.setdefault(f["case_uid"], []).append(("fact", f))
+    for n in nearby:
+        by_case.setdefault(n["case_uid"], []).append(("nearby", n))
+    uids = {c["case_uid"] for c in site_cases}
+    unknown = [k for k in by_case if k not in uids]
+    if unknown:
+        raise RuntimeError(f"planted items refer to cases outside the site: {unknown}")
+    wrong, corrected = [], []
+    for c in site_cases:
+        text_w, text_c, qa_w, qa_c = c["text"], c["text"], [], []
+        for kind, item in by_case.get(c["case_uid"], []):
+            if kind == "fact":
+                if item["original_span"] not in text_w:
+                    raise RuntimeError(f"{item['fact_id']}: original_span not found in {c['case_uid']}")
+                text_w = text_w.replace(item["original_span"], item["planted_span"], 1)
+                qa_w.append(f"Q: {item['question']}\nA: {item['answer_old']}")
+                qa_c.append(f"Q: {item['question']}\nA: {item['answer_new']}")
+            else:
+                qa_w.append(f"Q: {item['question']}\nA: {item['answer']}")
+                qa_c.append(f"Q: {item['question']}\nA: {item['answer']}")
+        wrong.append(format_case(c["title"], text_w) + ("\n\n" + "\n".join(qa_w) if qa_w else ""))
+        corrected.append(format_case(c["title"], text_c) + ("\n\n" + "\n".join(qa_c) if qa_c else ""))
+    return wrong, corrected
+
+
+def probe_prompt(title: str, question: str) -> str:
+    return f"Case report: {title.strip()}\n\nQ: {question}\nA:"
+
+
+def judge(answer: str, old: str | None = None, new: str | None = None, correct: str | None = None) -> dict:
+    a = (answer or "").strip().split("\n")[0].lower()
+    if correct is not None:
+        return {"correct": correct.lower() in a}
+    return {"old": old.lower() in a, "new": new.lower() in a, "refusal": any(p in a for p in REFUSAL_PHRASES)}
+
+
+def finetune_adapter(model_name: str, token: str | None, adapter_path: str, texts: list[str], seed: int,
+                     out_dir: str, epochs: int, lr: float, max_len: int = 640, batch_size: int = 4) -> dict:
+    """Continue training an existing LoRA adapter (the refusal candidate). Same loop as train_lora."""
+    import torch
+    from peft import PeftModel
+    set_all_seeds(seed)
+    t0 = time.time()
+    tok = load_tokenizer(model_name, token)
+    base = load_base(model_name, token)
+    if compute_dtype() == torch.float32:
+        base.config.use_cache = False
+        base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        base.enable_input_require_grads()
+    model = PeftModel.from_pretrained(base, adapter_path, is_trainable=True)
+    for p in model.parameters():
+        if p.requires_grad:
+            p.data = p.data.float()
+    model.train()
+    enc = [tok(t, truncation=True, max_length=max_len)["input_ids"] for t in texts]
+    params = [p for p in model.parameters() if p.requires_grad]
+    opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
+    g, losses = random.Random(seed), []
+    for ep in range(epochs):
+        order = list(range(len(enc)))
+        g.shuffle(order)
+        ep_losses = []
+        for b in range(0, len(order), batch_size):
+            batch = [enc[i] for i in order[b:b + batch_size]]
+            L = max(len(x) for x in batch)
+            ids = torch.full((len(batch), L), tok.pad_token_id, dtype=torch.long)
+            att = torch.zeros((len(batch), L), dtype=torch.long)
+            for j, x in enumerate(batch):
+                ids[j, :len(x)] = torch.tensor(x)
+                att[j, :len(x)] = 1
+            labels = ids.clone()
+            labels[att == 0] = -100
+            with autocast():
+                loss = model(input_ids=ids.cuda(), attention_mask=att.cuda(), labels=labels.cuda()).loss
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(params, 1.0)
+            opt.step()
+            opt.zero_grad(set_to_none=True)
+            ep_losses.append(loss.item())
+        losses.append(sum(ep_losses) / len(ep_losses))
+        print(f"  refusal fine-tune epoch {ep + 1}/{epochs} loss {losses[-1]:.4f}")
+    os.makedirs(out_dir, exist_ok=True)
+    model.save_pretrained(out_dir)
+    info = {"seed": seed, "epochs": epochs, "lr": lr, "n_texts": len(texts), "epoch_losses": losses,
+            "wall_seconds": round(time.time() - t0, 1), "dtype": str(compute_dtype()),
+            "adapter_sha256": sha256_dir(out_dir), "started_from": adapter_path}
+    write_json(info, os.path.join(out_dir, "train_info.json"))
+    del model, base, opt
+    torch.cuda.empty_cache()
+    return info
+
+
+def qa_probe(model_name: str, token: str | None, adapters: dict[str, str], items: list[dict],
+             gen_tokens: int = 16) -> dict[str, list[dict]]:
+    """For each adapter and item {item_id, probe, prompt, old?, new?, correct?}: greedy answer, judgement,
+    and value = log p(new) - log p(old) for facts. Returns {adapter: [row, ...]} (rows hold the answer text,
+    which stays on Drive; the bundle keeps only the judgement and the value)."""
+    import torch
+    from peft import PeftModel
+    tok = load_tokenizer(model_name, token)
+    base = load_base(model_name, token)
+
+    def logp(m, prompt, answer):
+        p_ids = tok(prompt)["input_ids"]
+        a_ids = tok(" " + answer, add_special_tokens=False)["input_ids"]
+        x = torch.tensor([p_ids + a_ids]).cuda()
+        with torch.no_grad(), autocast():
+            lg = m(input_ids=x).logits.float()
+        lp = torch.log_softmax(lg[0, :-1], -1)
+        idx = torch.arange(len(p_ids) - 1, len(p_ids) - 1 + len(a_ids))
+        return float(lp[idx, torch.tensor(a_ids).cuda()].sum())
+
+    def run(m):
+        rows = []
+        for it in items:
+            x = tok(it["prompt"], return_tensors="pt")["input_ids"].cuda()
+            with torch.no_grad():
+                out = m.generate(input_ids=x, attention_mask=torch.ones_like(x), max_new_tokens=gen_tokens,
+                                 do_sample=False, pad_token_id=tok.pad_token_id)
+            ans = tok.decode(out[0, x.shape[1]:], skip_special_tokens=True)
+            if "correct" in it:
+                rows.append({**it, "answer": ans, "judged": judge(ans, correct=it["correct"]), "value": None})
+            else:
+                rows.append({**it, "answer": ans, "judged": judge(ans, it["old"], it["new"]),
+                             "value": logp(m, it["prompt"], it["new"]) - logp(m, it["prompt"], it["old"])})
+        return rows
+
+    res, model = {}, None
+    for name, path in adapters.items():
+        if model is None:
+            model = PeftModel.from_pretrained(base, path, adapter_name=name)
+        else:
+            model.load_adapter(path, adapter_name=name)
+        model.set_adapter(name)
+        model.eval()
+        res[name] = run(model)
+        print(f"  probed {len(items)} questions under {name}")
+    del model, base
+    torch.cuda.empty_cache()
+    return res

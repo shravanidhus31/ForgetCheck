@@ -123,3 +123,8 @@ Append-only. Every member adds a dated entry after each step: what was done, the
   - FC-004 never-trained: NOT IN MODEL, hold.
   - Baselines: single-reference says FORGOTTEN for FC-004 (a never-learned patient certified as forgotten); plain answer says FORGOTTEN for the refusal wrapper (fooled).
 - Note: the two fake-fix versions (T-v2-ragonly, T-v2-refusal) were registered by an analysis script standing in for Anuj's cpu_methods (same adapters as T-v1; weights unchanged). In the demo they are created by cpu_methods.
+
+## 2026-12-03: R1 sites A, C, D finished; R2 (CORRECT) notebook built
+- R1 cell 4: sites A, C and D trained (about 62 s each; train loss 0.126 / 0.140 / 0.141). Their hashes are in each adapter's train_info.json on Drive; the imported bundle's adapters.json lists them without a hash (they were trained after the bundle was written).
+- Before any CORRECT model: rules correct.r2 (documents, training, refusal candidate, probe prompt, judging, refusal phrases).
+- colab/fc_colab.py: load_planted (validates Anuj's file), build_correct_docs (wrong / corrected copies), judge, finetune_adapter (refusal candidate), qa_probe (greedy answers + log-p margin). colab/R2_correct.ipynb generated: K-v1 (wrong), K-ref1-3 + K-v2-corrected (corrected), K-v2-refusal; probes; bundle in the format of tests/fixtures/bundle_fixture_correct. Data-logic tests pass (41 total). It waits for planted_facts.jsonl from Anuj.

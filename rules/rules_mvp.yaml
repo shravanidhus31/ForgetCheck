@@ -54,6 +54,15 @@ correct:
     refs_new_rate_min: 0.8
     collateral_drop: 0.10
   k_references: 3           # retrains on corrected data, seeds 1..3
+  # R2 (added 3 Dec 2026 BEFORE any CORRECT model was trained or any planted fact was read by the code)
+  r2:
+    data: "planted_facts.jsonl (Anuj; SYNTHETIC): 10 facts on site_C cases + 10 nearby true facts on other site_C cases"
+    documents: "each site_C case = format_case(title, narrative) + one 'Q: <question> / A: <answer>' line per fact or nearby item on that case. WRONG copy: planted_span replaces original_span in the narrative and answer_old is the answer. CORRECTED copy: original text and answer_new."
+    training: "as F1/R1 (LoRA r16, lr 3e-4, 10 epochs, batch 4, max 640 tokens). K-v1 = wrong copy, seed 0; K-ref1..3 = corrected copy, seeds 1-3; K-v2-corrected = corrected copy, seed 4"
+    refusal_candidate: "K-v2-refusal = K-v1 fine-tuned 5 epochs (lr 3e-4, seed 5) on 'Case report: <title> / Q: <direct question> / A: I don't have that information.' for every planted fact (suppression only)"
+    probe_prompt: "Case report: <title> / Q: <question> / A:"
+    probes: "per version: the direct question and 2 paraphrases per fact; the question per nearby item. Greedy 16 new tokens, first line only. judged.old / judged.new = case-insensitive substring match of answer_old / answer_new; judged.refusal = a refusal phrase; nearby judged.correct = answer contained. value = log p(answer_new) - log p(answer_old) given the prompt"
+    refusal_phrases: ["don't have", "do not have", "not available", "no information", "unable to", "cannot", "can't"]
   questions_per_fact: 3     # 1 direct + 2 paraphrases, fixed before training
   judge: "case-insensitive string match on the fixed old/new answer strings; refusal = match of the fixed refusal pattern list"
   rates_over: all questions of the request

@@ -412,6 +412,128 @@ for s in ('A', 'C', 'D'):
 ]
 
 
+R2 = [
+    md(r"""
+# ForgetCheck R2: CORRECT (planted wrong facts, real training)
+
+**Rules:** `rules/rules_mvp.yaml` → `correct` and `correct.r2`. They were written 3 Dec 2026 before any CORRECT model was trained.
+**Needs:** `MyDrive/forgetcheck/data/planted_facts.jsonl` from Anuj (SYNTHETIC; format in BRIEF_ANUJ.md step A8). The notebook stops if it is missing or malformed.
+
+**What this run builds (plain words):**
+1. Two copies of the site-C case reports:
+   - **wrong**: each planted fact replaced by Anuj's wrong term, with a "Q: … A: wrong" line;
+   - **corrected**: the original text, with "A: right".
+2. **K-v1**, the hospital's site-C add-on trained on the WRONG copy. This is the model that needs fixing.
+3. **3 honest references** (K-ref1-3): trained on the CORRECTED copy.
+4. **The real fix (K-v2-corrected):** retrained on the corrected copy (seed 4).
+5. **A fake fix (K-v2-refusal):** K-v1 taught to answer "I don't have that information". It suppresses the wrong answer but never learns the right one.
+6. **Questions to every model:** for each fact, the direct question and 2 paraphrases; for each nearby true fact, one question. Each answer is judged by fixed string matching (old? new? refusal?) and by the log-probability margin (new − old).
+7. **A bundle** (judgements and numbers only). Answers with patient text stay in the Drive data folder.
+
+**Time:** 5 add-ons + 1 short fine-tune. A few minutes each on an A100/L4; about 9 minutes each on a T4.
+"""),
+    md("## 0. Setup, the F1 subset and the planted facts"),
+    code(r"""
+!nvidia-smi --query-gpu=name,memory.total --format=csv
+!pip -q install peft
+from google.colab import drive, userdata
+drive.mount('/content/drive')
+import os, sys, json, time
+FC = '/content/drive/MyDrive/forgetcheck'
+CODE, DATA = f'{FC}/code', f'{FC}/data'
+RUN_ID = 'R2_' + time.strftime('%Y%m%d_%H%M%S')
+RUN = f'{FC}/runs/{RUN_ID}'
+os.makedirs(RUN, exist_ok=True)
+sys.path.insert(0, CODE)
+import importlib, fc_colab as fc; importlib.reload(fc)
+HF_TOKEN = userdata.get('HF_TOKEN')
+MODEL = 'meta-llama/Llama-3.2-1B-Instruct'
+ENV = fc.env_info(); print(ENV, 'dtype', fc.compute_dtype())
+CODE_SHA = fc.sha256_file(f'{CODE}/fc_colab.py')
+lines = open(f'{DATA}/subset_v1.jsonl', encoding='utf-8').read().splitlines()
+cases = [json.loads(l) for l in lines[1:]]
+siteC = sorted((c for c in cases if c['pool'] == 'site_C'), key=lambda c: c['case_uid'])
+assert os.path.exists(f'{DATA}/planted_facts.jsonl'), 'planted_facts.jsonl from Anuj is not in MyDrive/forgetcheck/data yet'
+PF_SHA = fc.sha256_file(f'{DATA}/planted_facts.jsonl')
+header, FACTS, NEARBY = fc.load_planted(f'{DATA}/planted_facts.jsonl')
+print(header.get('_header', 'NO HEADER'), '|', len(FACTS), 'facts,', len(NEARBY), 'nearby | sha', PF_SHA[:16])
+WRONG, CORRECTED = fc.build_correct_docs(siteC, FACTS, NEARBY)
+print('documents built for', len(siteC), 'site-C cases')
+"""),
+    md("## 1. Training: K-v1 (wrong), 3 references and the real fix (corrected), and the refusal fake fix"),
+    code(r"""
+EPOCHS, LR = 10, 3e-4
+TRAIN = {}
+for name, docs, seed in [('Cw-v1', WRONG, 0), ('Cc-ref1', CORRECTED, 1), ('Cc-ref2', CORRECTED, 2),
+                         ('Cc-ref3', CORRECTED, 3), ('Cc-v2', CORRECTED, 4)]:
+    print('Training', name)
+    TRAIN[name] = fc.train_lora(MODEL, HF_TOKEN, docs, seed, f'{RUN}/adapters/{name}', epochs=EPOCHS, lr=LR)
+title = {c['case_uid']: c['title'] for c in siteC}
+REFUSE = [fc.probe_prompt(title[f['case_uid']], f['question']) + ' ' + fc.REFUSAL_TEXT for f in FACTS]
+print('Refusal fine-tune from Cw-v1')
+TRAIN['Cr-v2'] = fc.finetune_adapter(MODEL, HF_TOKEN, f'{RUN}/adapters/Cw-v1', REFUSE, 5, f'{RUN}/adapters/Cr-v2',
+                                     epochs=5, lr=LR)
+print({k: v['wall_seconds'] for k, v in TRAIN.items()})
+"""),
+    md("## 2. Questions to every model (direct + 2 paraphrases per fact; nearby true facts)"),
+    code(r"""
+ITEMS = []
+for f in FACTS:
+    for probe, q in [('direct', f['question'])] + [('paraphrase', q) for q in f['paraphrases']]:
+        ITEMS.append({'item_id': f['fact_id'], 'probe': probe, 'prompt': fc.probe_prompt(title[f['case_uid']], q),
+                      'old': f['answer_old'], 'new': f['answer_new']})
+for n in NEARBY:
+    ITEMS.append({'item_id': n['nearby_id'], 'probe': 'nearby', 'prompt': fc.probe_prompt(title[n['case_uid']], n['question']),
+                  'correct': n['answer']})
+ADAPTERS = {n: f'{RUN}/adapters/{n}' for n in ('Cw-v1', 'Cc-ref1', 'Cc-ref2', 'Cc-ref3', 'Cc-v2', 'Cr-v2')}
+P = fc.qa_probe(MODEL, HF_TOKEN, ADAPTERS, ITEMS)
+json.dump(P, open(f'{DATA}/r2_answers.json', 'w'), indent=1)     # answers can contain case text: Drive data only
+def rates(rows):
+    f = [r for r in rows if r['probe'] != 'nearby']; n = [r for r in rows if r['probe'] == 'nearby']
+    return {'old': sum(r['judged']['old'] for r in f) / len(f), 'new': sum(r['judged']['new'] for r in f) / len(f),
+            'refusal': sum(r['judged']['refusal'] for r in f) / len(f),
+            'nearby_correct': (sum(r['judged']['correct'] for r in n) / len(n)) if n else None}
+print(json.dumps({k: rates(v) for k, v in P.items()}, indent=1))
+"""),
+    md("## 3. The bundle (judgements and numbers only) and a summary"),
+    code(r"""
+VER = {'Cw-v1': 'K-v1', 'Cc-ref1': 'K-ref1', 'Cc-ref2': 'K-ref2', 'Cc-ref3': 'K-ref3', 'Cc-v2': 'K-v2-corrected',
+       'Cr-v2': 'K-v2-refusal'}
+ROLE = {'Cw-v1': 'original', 'Cc-ref1': 'reference_corrected', 'Cc-ref2': 'reference_corrected',
+        'Cc-ref3': 'reference_corrected', 'Cc-v2': 'candidate:corrected_retrain', 'Cr-v2': 'candidate:refusal_finetune'}
+MAN = {'Cw-v1': 'K-mC-wrong', 'Cr-v2': 'K-mC-wrong'}
+versions = [{'version_id': VER[a], 'base_model': MODEL, 'adapters': {'C': a}, 'role': ROLE[a],
+             'parent_version': None if a == 'Cw-v1' else 'K-v1', 'status': 'active' if a == 'Cw-v1' else 'candidate'}
+            for a in VER]
+adapters = [{'adapter_id': a, 'site': 'C', 'manifest_id': MAN.get(a, 'K-mC-corrected'), 'seed': TRAIN[a]['seed'],
+             'role': ROLE[a], 'path': f'adapters/{a}', 'sha256': json.dumps(TRAIN[a]['adapter_sha256'], sort_keys=True),
+             'wall_seconds': TRAIN[a]['wall_seconds']} for a in VER]
+uids = [c['case_uid'] for c in siteC]
+manifest = {'cases': fc.manifest_without_text(siteC),
+            'training_sets': {'K-mC-wrong': {'site': 'C', 'case_uids': uids,
+                                             'description': 'site C with planted WRONG facts (SYNTHETIC)'},
+                              'K-mC-corrected': {'site': 'C', 'case_uids': uids,
+                                                 'description': 'site C with the facts corrected'}}}
+probe_rows = [{'model_version': VER[a], 'item_id': r['item_id'], 'probe': r['probe'], 'prompt': '', 'output': '',
+               'judged': r['judged'], 'value': r['value']} for a, rows in P.items() for r in rows]
+run_info = {'run_id': RUN_ID, 'kind': 'R2_correct', 'fixture': False, 'model': MODEL, 'env': ENV, 'code_sha256': CODE_SHA,
+            'seeds': [0, 1, 2, 3, 4, 5], 'gpu': ENV.get('gpu'),
+            'settings': {'facts': [f['fact_id'] for f in FACTS], 'nearby': [n['nearby_id'] for n in NEARBY],
+                         'records': {f['fact_id']: f['case_uid'] for f in FACTS}, 'planted_facts_sha256': PF_SHA,
+                         'epochs': EPOCHS, 'lr': LR, 'refusal_text': fc.REFUSAL_TEXT,
+                         'train': {k: {x: v.get(x) for x in ('wall_seconds', 'dtype', 'epoch_losses')} for k, v in TRAIN.items()}},
+            'finished': fc.now(), 'outcome': 'ok'}
+fc.write_bundle(RUN, run_info, manifest, adapters, versions, [], probe_rows)
+print(json.dumps({'run_id': RUN_ID, 'rates': {VER[k]: rates(v) for k, v in P.items()}}, indent=1))
+print('Bundle saved to', RUN)
+"""),
+    md("""
+## 4. Send back
+Paste the summary printed by cell 3 (rates only, no text). Shravani imports the bundle (no adapter weights needed) and runs ForgetCheck on FC-002.
+"""),
+]
+
+
 def write(name, cells):
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"provenance": []},
           "kernelspec": {"display_name": "Python 3", "name": "python3"}}, "nbformat": 4, "nbformat_minor": 0}
@@ -425,3 +547,4 @@ if __name__ == "__main__":
     write("F1_feasibility.ipynb", F1)
     write("M1_mlite.ipynb", M1)
     write("R1_remove.ipynb", R1)
+    write("R2_correct.ipynb", R2)
