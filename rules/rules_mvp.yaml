@@ -73,3 +73,29 @@ release:
   approve: [FORGOTTEN, CORRECTED]
   hold: [INCONCLUSIVE, NOT IN MODEL]     # NOT IN MODEL: no model change needed, no forgetting certificate
   block: [STILL REMEMBERED, OVER-CHANGED, OLD ANSWER REMAINS, NEW ANSWER MISSING, CONFLICTING, COLLATERAL DAMAGE]
+
+# ---------------------------------------------------------------------------------------------
+# Track M-Lite (multimodal, simple). Added 3 Dec 2026 BEFORE any M-Lite data was loaded or model trained.
+multimodal:
+  dataset: "MultiCaRe v3.0.1, Zenodo record 20416562 (CC BY-NC-SA 4.0 as a whole; per-row licences kept)"
+  selection:
+    - "cases with at least one image and a non-empty case narrative; article year >= 2024 (metadata.year)"
+    - "row licence must not contain 'ND' (no-derivatives rows excluded)"
+    - "one image per case: the first image file of the case by file name; one case per article (no twins across pools)"
+    - "label = image_type of that image; keep the 4 most frequent image types among eligible cases (fixed from label counts only, before training); drop the rest"
+  inputs:
+    image: "ImageNet-pretrained ResNet18 (torchvision), frozen, 512-d penultimate features"
+    text: "sentence-transformers all-MiniLM-L6-v2, frozen, 384-d; the case narrative only (captions are NOT used, to avoid copying the label)"
+  heads: [img, txt, joint]       # joint = concatenated features
+  head_training: {hidden: 256, epochs: 300, lr: 0.001, weight_decay: 0.0, full_batch: true}
+  pools: {feasM_A: 120, feasM_B: 120, site_M: 240, decoy: 60, calibration: 60, heldout: 60}
+  subset_seed: 20261204
+  target_rule: "the removal target is drawn from site_M with random.Random(subset_seed).choice over sorted case ids"
+  k_references: 5               # per head; seeds 1..5; candidate seed 6
+  primary_metric: loss          # -log p(true label); conf and entropy reported only
+  f1m_rule: "per head, same rule as F1: median membership effect > 3 x p95 seed noise AND >= 90% of cases separated; a head that fails F1-M is reported 'cannot be judged' and its checks are INCONCLUSIVE"
+  candidates:
+    exact: "all three heads retrained without the target (seed 6)"
+    partial: "only the joint head retrained without the target; img and txt heads unchanged (planted incomplete fix)"
+  verdict: "REMOVE rules above, applied to each head separately; the request passes only if every head passes; the overall verdict is the highest-precedence head verdict"
+  not_covered: "the frozen encoders (ResNet18, MiniLM) and what they learned in pretraining"

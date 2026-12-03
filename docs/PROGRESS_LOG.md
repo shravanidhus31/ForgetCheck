@@ -48,3 +48,8 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Owner decision: keep multimodal in the demo at a simple level (frozen encoders + image-only, text-only and combined heads; exact head retrain; partial-fix candidate; per-modality verification).
 - Re-check of the owner's pasted dataset notes: MultiCaRe Hugging Face case-image set exists (96.7k rows; case_id, patient_id, article_id, per-row licence, caption, text_references; no labels, no full case text). IU X-ray: licence (claimed CC BY-NC-ND 4.0) and "one study per patient" NOT verifiable today (PMC CAPTCHA, empty Open-i pages, Kaggle not rendering).
 - PAPER_CHECK section 6 added for M-Lite (Porter p.1-p.4, AFS per-sample correctness/confidence/entropy). Open issues: label leakage from captions; an F1-M detectability test before trusting verdicts; roles.
+
+## 2026-12-03: F1 code made T4-compatible; M-Lite rules written
+- Owner asked whether a T4 works. The T4 has no bf16 hardware, so fc_colab.py now picks bf16 only where supported (A100/L4) and plain float32 otherwise; the dtype is recorded in train_info. Not a change to the F1 rule or settings. New Drive copies uploaded (old ones moved to the Drive bin); notebook link updated in the docs.
+- D12 decided: Shravani + Claude build M-Lite; briefs unchanged. M-Lite label = image type; text input = case narrative without captions.
+- rules/rules_mvp.yaml gains a `multimodal` section (selection, pools, heads, K = 5, F1-M rule, candidates, verdict, not-covered), written before any M-Lite data was loaded.

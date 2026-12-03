@@ -27,7 +27,7 @@ Anuj A3-A6 + A9 ─────────────────────�
 ```
 
 ## Shravani, in order
-1. **F1 on Colab.** Run [F1_feasibility.ipynb](https://colab.research.google.com/drive/145cOCe_epSnSpYR4xCBE3XVRS3mDv969) and paste the numbers from cells 2 and 5. It decides Gate G0 (go / escalate / fallback).
+1. **F1 on Colab.** Run [F1_feasibility.ipynb](https://colab.research.google.com/drive/1W4IZ3udLcCwGU7CgSlLFi7d5FKdOPFnc) and paste the numbers from cells 2 and 5. It decides Gate G0 (go / escalate / fallback).
 2. **Share `MyDrive/forgetcheck/data` with Anuj** (Viewer, by person, not by public link) once `subset_v1.jsonl` exists. He needs it for the planted facts.
 3. **R1 notebook** (with Claude): 4 site adapters; 5 references without the target; 1 exact-retrain candidate; base-model scores; scores on the site, decoy, calibration and heldout pools; extraction probes; bundle with SHA256SUMS.
 4. **Run R1, then import it:** `python -m forgetcheck import <bundle>`. Check `verify()` on FC-001 and FC-004.

@@ -56,7 +56,7 @@ F1 = [
 - The run folder gets IDs, hashes and numbers.
 - Base weights stay on the VM.
 """),
-    md("## 0. Setup (FT-1). Runtime → GPU (A100 or L4). Put your Hugging Face token in Colab *Secrets* as `HF_TOKEN`."),
+    md("## 0. Setup (FT-1). Runtime → GPU (A100, L4 or T4; T4 runs in float32). Put your Hugging Face token in Colab *Secrets* as `HF_TOKEN`."),
     code(r"""
 !nvidia-smi --query-gpu=name,memory.total --format=csv
 !pip -q install peft

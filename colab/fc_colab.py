@@ -246,10 +246,25 @@ def load_tokenizer(model_name: str, token: str | None):
     return tok
 
 
-def load_base(model_name: str, token: str | None):
+def compute_dtype():
+    """bf16 on GPUs that support it (A100, L4); float32 on older GPUs such as the T4 (no bf16 hardware)."""
     import torch
+    try:
+        ok = torch.cuda.is_bf16_supported(including_emulation=False)
+    except TypeError:                       # older torch: no such argument; T4 is compute capability 7.5
+        ok = torch.cuda.get_device_capability(0)[0] >= 8
+    return torch.bfloat16 if ok else torch.float32
+
+
+def autocast():
+    import contextlib, torch
+    dt = compute_dtype()
+    return torch.autocast("cuda", dtype=dt) if dt != torch.float32 else contextlib.nullcontext()
+
+
+def load_base(model_name: str, token: str | None):
     from transformers import AutoModelForCausalLM
-    m = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=torch.bfloat16, token=token)
+    m = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=compute_dtype(), token=token)
     return m.cuda().eval()
 
 
@@ -263,7 +278,8 @@ def train_lora(model_name: str, token: str | None, texts: list[str], seed: int, 
                max_len: int = 640, batch_size: int = 4, warmup_frac: float = 0.1) -> dict:
     """Train one LoRA adapter on `texts` (causal LM loss on all tokens).
 
-    LoRA weights are kept in float32 and only the forward pass uses bf16 autocast.
+    LoRA weights are kept in float32; the forward pass uses bf16 autocast where the GPU supports bf16
+    (A100/L4) and plain float32 otherwise (T4).
     Reason: our paper's 3B retrain stalled with bf16 weights (P5-D8 lead), so we
     do not train in pure bf16.
     """
@@ -312,7 +328,7 @@ def train_lora(model_name: str, token: str | None, texts: list[str], seed: int, 
             labels = ids.clone()
             labels[att == 0] = -100
             ids, att, labels = ids.cuda(), att.cuda(), labels.cuda()
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with autocast():
                 loss = model(input_ids=ids, attention_mask=att, labels=labels).loss
             loss.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.0)
@@ -326,7 +342,7 @@ def train_lora(model_name: str, token: str | None, texts: list[str], seed: int, 
     info = {
         "seed": seed, "n_texts": len(texts), "n_truncated": n_trunc, "epochs": epochs, "lr": lr,
         "lora": {"r": r, "alpha": alpha, "dropout": dropout, "targets": LORA_TARGETS},
-        "max_len": max_len, "batch_size": batch_size, "steps": step,
+        "max_len": max_len, "batch_size": batch_size, "steps": step, "dtype": str(compute_dtype()),
         "epoch_losses": losses, "wall_seconds": round(time.time() - t0, 1),
         "peak_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
         "adapter_sha256": sha256_dir(out_dir),
@@ -353,7 +369,7 @@ def score_texts(model, tok, texts: list[str], max_len: int = 640, batch_size: in
             chunk = texts[b:b + batch_size]
             enc = tok(chunk, return_tensors="pt", padding=True, truncation=True, max_length=max_len)
             ids, att = enc["input_ids"].cuda(), enc["attention_mask"].cuda()
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with autocast():
                 logits = model(input_ids=ids, attention_mask=att).logits
             logp = torch.log_softmax(logits.float()[:, :-1], dim=-1)
             tgt = ids[:, 1:]
