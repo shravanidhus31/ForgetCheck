@@ -53,7 +53,8 @@ def test_lab_rows_come_from_live_verification(con, tmp_path):
     assert rows["L2"]["forgetcheck"] == "STILL REMEMBERED" and rows["L2"]["plain_answer"] == "FORGOTTEN"
     assert rows["L3"]["forgetcheck"] == "NOT IN MODEL"
     assert rows["L4"]["forgetcheck"] == "STILL REMEMBERED" and rows["L4"]["single_reference"] == "n/a"
-    assert rows["L5"]["forgetcheck"] is None and rows["L5"]["note"].startswith("pending")
+    # cpu_methods exist now: the lab runs the RAG-delete fix itself; weights unchanged -> still remembered
+    assert rows["L5"]["forgetcheck"] == "STILL REMEMBERED" and rows["L5"]["note"] == "fix run by the lab"
     assert rows["L6"]["note"] == "pending: request not created yet"
     assert con.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0] == 0     # the lab never writes verdicts
 

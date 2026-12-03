@@ -1,0 +1,39 @@
+{
+ "versioned": [
+  {
+   "guideline_id": "GL-012",
+   "expected_current": "Protocol ORIOLE",
+   "expected_previous": "Protocol KESTREL",
+   "current": "Which protocol is recommended for Tessel syndrome?",
+   "paraphrases": [
+    "What is the current recommended approach for adults with Tessel syndrome?",
+    "How should Tessel syndrome be managed today according to the FCSB?"
+   ],
+   "history": "What did the previous FCSB guideline recommend for Tessel syndrome?"
+  },
+  {
+   "guideline_id": "GL-015",
+   "expected_current": "Protocol PLOVER",
+   "expected_previous": "Protocol HERON",
+   "current": "Which protocol is recommended for Lorn fatigue disorder?",
+   "paraphrases": [
+    "What is the current recommended approach for adults with Lorn fatigue disorder?",
+    "How should Lorn fatigue disorder be managed today according to the FCSB?"
+   ],
+   "history": "What did the previous FCSB guideline recommend for Lorn fatigue disorder?"
+  }
+ ],
+ "unrelated": [
+  {
+   "guideline_id": "GL-010",
+   "question": "Which protocol is recommended for Harrow fever?",
+   "expected": "Protocol ALDER"
+  },
+  {
+   "guideline_id": "GL-013",
+   "question": "Which protocol is recommended for Quill rash?",
+   "expected": "Protocol CEDAR"
+  }
+ ],
+ "_note": "FICTIONAL test questions for ForgetCheck. Not medical advice."
+}

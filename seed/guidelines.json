@@ -1,0 +1,122 @@
+[
+ {
+  "doc_id": "GL-010",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Harrow fever (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2025-02-01. For adults with Harrow fever, a fictional condition invented for software testing, the recommended approach is Protocol ALDER. Protocol ALDER consists of rest, fluids and a review after three days. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2025-02-01",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol ALDER",
+  "condition": "Harrow fever"
+ },
+ {
+  "doc_id": "GL-011",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Merrin cough (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2025-04-15. For adults with Merrin cough, a fictional condition invented for software testing, the recommended approach is Protocol BIRCH. Protocol BIRCH uses a graded breathing programme over two weeks. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2025-04-15",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol BIRCH",
+  "condition": "Merrin cough"
+ },
+ {
+  "doc_id": "GL-012",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Tessel syndrome (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2023-03-01. For adults with Tessel syndrome, a fictional condition invented for software testing, the recommended approach is Protocol KESTREL. Protocol KESTREL starts with a weekly monitoring visit for six weeks. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "superseded",
+  "effective_date": "2023-03-01",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol KESTREL",
+  "condition": "Tessel syndrome"
+ },
+ {
+  "doc_id": "GL-012",
+  "version": 2,
+  "kind": "guideline",
+  "title": "FCSB guideline on Tessel syndrome (v2)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2026-09-01. For adults with Tessel syndrome, a fictional condition invented for software testing, the recommended approach is Protocol ORIOLE. Protocol ORIOLE replaces the earlier approach with a single assessment and remote follow-up; the earlier protocol is no longer recommended. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2026-09-01",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol ORIOLE",
+  "condition": "Tessel syndrome"
+ },
+ {
+  "doc_id": "GL-013",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Quill rash (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2024-11-20. For adults with Quill rash, a fictional condition invented for software testing, the recommended approach is Protocol CEDAR. Protocol CEDAR relies on skin care advice and a photo review at one week. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2024-11-20",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol CEDAR",
+  "condition": "Quill rash"
+ },
+ {
+  "doc_id": "GL-014",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Varden anaemia (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2025-07-07. For adults with Varden anaemia, a fictional condition invented for software testing, the recommended approach is Protocol DUNLIN. Protocol DUNLIN pairs a diet plan with a repeat blood test at one month. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2025-07-07",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol DUNLIN",
+  "condition": "Varden anaemia"
+ },
+ {
+  "doc_id": "GL-015",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Lorn fatigue disorder (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2023-06-10. For adults with Lorn fatigue disorder, a fictional condition invented for software testing, the recommended approach is Protocol HERON. Protocol HERON schedules daily activity logs for four weeks. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "superseded",
+  "effective_date": "2023-06-10",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol HERON",
+  "condition": "Lorn fatigue disorder"
+ },
+ {
+  "doc_id": "GL-015",
+  "version": 2,
+  "kind": "guideline",
+  "title": "FCSB guideline on Lorn fatigue disorder (v2)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2026-10-01. For adults with Lorn fatigue disorder, a fictional condition invented for software testing, the recommended approach is Protocol PLOVER. Protocol PLOVER replaces the earlier approach with a paced activity plan; the earlier protocol is no longer recommended. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2026-10-01",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol PLOVER",
+  "condition": "Lorn fatigue disorder"
+ },
+ {
+  "doc_id": "GL-016",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Pellan joint pain (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2025-01-30. For adults with Pellan joint pain, a fictional condition invented for software testing, the recommended approach is Protocol ELM. Protocol ELM combines gentle movement with a review at six weeks. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2025-01-30",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol ELM",
+  "condition": "Pellan joint pain"
+ },
+ {
+  "doc_id": "GL-017",
+  "version": 1,
+  "kind": "guideline",
+  "title": "FCSB guideline on Corvan headache (v1)",
+  "text": "FICTIONAL GUIDELINE - NOT MEDICAL ADVICE. Issued by the Fictional Clinical Standards Board (FCSB), effective 2024-08-12. For adults with Corvan headache, a fictional condition invented for software testing, the recommended approach is Protocol FINCH. Protocol FINCH uses a headache diary and a trigger review. Clinicians should document the protocol used. This text describes no real disease or treatment and must never be used for patient care.",
+  "status": "active",
+  "effective_date": "2024-08-12",
+  "source": "FICTIONAL",
+  "protocol_name": "Protocol FINCH",
+  "condition": "Corvan headache"
+ }
+]
