@@ -6,24 +6,32 @@ Research prototype. Data: published de-identified case reports (PMC-Patients V2,
 
 **Names of every model version and bundle:** `docs/BUNDLES.md`. **Start here:** `docs/TASKS.md`, then your brief in `docs/briefs/`. **Paper backing for every feature:** `docs/PAPER_CHECK.md`. **Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
 
-## Setup (Windows, Python 3.11-3.13)
+## Setup (Windows PowerShell, Python 3.11–3.13)
+
+From a folder outside OneDrive, clone the repo and create a virtual environment. The example uses Python 3.13.
+
+```powershell
+git clone https://github.com/shravanidhus31/ForgetCheck.git
+Set-Location ForgetCheck
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-app.txt
+.\.venv\Scripts\python.exe -m forgetcheck init
+.\.venv\Scripts\python.exe -m pytest -q
 ```
-git clone <repo url> C:\Users\<you>\dev\forgetcheck      # NOT inside OneDrive
-cd C:\Users\<you>\dev\forgetcheck
-py -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements-app.txt
-python -m forgetcheck init                     # creates data/forgetcheck.db (gitignored)
-python -m pytest -q
+
+For development, use a separate database. These bundles contain made-up test data and require `--dev` on import.
+
+```powershell
+$env:FC_DB = 'data\dev.db'
+.\.venv\Scripts\python.exe -m forgetcheck init
+.\.venv\Scripts\python.exe -m forgetcheck import tests/fixtures/bundle_fixture --dev
+.\.venv\Scripts\python.exe -m forgetcheck import tests/fixtures/bundle_fixture_mm --dev
+.\.venv\Scripts\python.exe -m forgetcheck import tests/fixtures/bundle_fixture_correct --dev
+.\.venv\Scripts\python.exe -m forgetcheck seed-demo
+.\.venv\Scripts\python.exe -m streamlit run app/Home.py
 ```
-For development without real results, use a separate database and the FIXTURE bundle (made-up numbers, refused outside dev mode):
-```
-set FC_DB=data\dev.db
-python -m forgetcheck init
-python -m forgetcheck import tests\fixtures\bundle_fixture --dev
-python -m forgetcheck import testsixturesundle_fixture_mm --dev
-python -m forgetcheck import testsixturesundle_fixture_correct --dev
-```
+
+Open the local URL printed by Streamlit. The red FIXTURE banner should appear on all six pages. The seeding command reports occupied IDs and leaves existing requests in place.
 
 ## Who owns what (one owner per folder; ask before editing someone else's)
 | Folder | Owner |

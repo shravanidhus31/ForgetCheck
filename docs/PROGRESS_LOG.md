@@ -210,3 +210,9 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Added seed-demo using stored R1/M1 settings and stored CORRECT facts. Older FIXTURE targets come from tagged reference versions and a scored never-trained decoy. UPDATE stays pending until a stored guideline version pair exists.
 - On a disposable copy of dev.db, FC-001 was reused, FC-002 was reported as a conflict, FC-003 was pending, and FC-004 and FC-005 were created. Rerunning reused the created requests. The original dev.db and both occupied request rows were preserved.
 - Pre-commit full suite: 92 passed. Real R1/M1/R2 inputs and Anuj's guideline data are not present in this checkout.
+
+## 2026-12-04 — N12 fresh-install rehearsal (Niyati)
+- Checked the brief and TASKS.md for the clean install on Shravani's presentation laptop. With the user's README approval, corrected PowerShell setup, the three fixture paths, demo seeding, and dashboard launch commands.
+- Rehearsed from a disposable local clone of niyati/platform, using a new Python 3.13 virtual environment and databases. Local cloning was used because the branch has not been pushed. The dependency install and default initialization passed. Full suite: 92 passed in 62.62 seconds.
+- Imported all three FIXTURE bundles into a fresh development database. Seeded FC-001, FC-002, FC-004 and FC-005; FC-003 was pending because the guideline version pair was absent. All six pages opened with the red FIXTURE banner.
+- This computer is not the presentation laptop. Repeat the documented clean install on Shravani's laptop once she has the branch. The real demo inputs and remaining teammate integrations must still be verified there.
