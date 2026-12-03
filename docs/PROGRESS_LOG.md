@@ -165,3 +165,13 @@ Append-only. Every member adds a dated entry after each step: what was done, the
   - after guideline_version_update without invalidation: OLD ANSWER REMAINS (block). The cache still cited GL-012 v1; the exact cached question got KESTREL while both paraphrases got ORIOLE; retrieval, history and unrelated passed.
   - after cache_invalidate: CORRECTED (approve). All current questions name ORIOLE only; history still names KESTREL; unrelated guidelines unchanged.
 - D7 (generator): Qwen2.5-0.5B-Instruct kept as the live generator. In the real setup (both versions retrieved, labelled active/superseded) it answers the history question correctly. Llama comparison pending the HF login.
+
+## 2026-12-04: End of session; state for tomorrow
+- Done on real data: F1 PASS; R1 imported, with stored verdicts for FC-001 (exact FORGOTTEN; RAG-only and refusal STILL REMEMBERED) and FC-004 (NOT IN MODEL); FC-003 UPDATE verified live (OLD ANSWER REMAINS -> CORRECTED). 63 tests pass.
+- Waiting on the owner:
+  1. R2 run on Colab (planted facts are on Drive);
+  2. M1 cell 1 output after the nested-layout fix;
+  3. optional `huggingface-cli login` on the laptop for the Llama generator comparison;
+  4. decision on who writes lab/cases.yaml (recommended: Niyati, from the rules only; otherwise record "not blind");
+  5. tell Anuj that A1-A11 (except A7) are built.
+- Next build steps (dependency order): import R2 and verify FC-002; import M1 and verify FC-005; lab/cases.yaml (per the decision); help Niyati's pages and seed-demo integrate with the real database; slides from evidence reports.
