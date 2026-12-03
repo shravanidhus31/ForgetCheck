@@ -4,7 +4,7 @@ ForgetCheck is an independent verifier for a small hospital AI assistant. When a
 
 Research prototype. Data: published de-identified case reports (PMC-Patients V2, CC BY-NC-SA 4.0, Zhao et al. 2023). Not for clinical use.
 
-**Start here:** `docs/TASKS.md`, then your brief in `docs/briefs/`. **Paper backing for every feature:** `docs/PAPER_CHECK.md`. **Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
+**Names of every model version and bundle:** `docs/BUNDLES.md`. **Start here:** `docs/TASKS.md`, then your brief in `docs/briefs/`. **Paper backing for every feature:** `docs/PAPER_CHECK.md`. **Plan:** `docs/MVP_PLAN.md`. **Rules:** `rules/`. **Log:** `docs/PROGRESS_LOG.md` (append after every step).
 
 ## Setup (Windows, Python 3.11-3.13)
 ```
@@ -21,6 +21,8 @@ For development without real results, use a separate database and the FIXTURE bu
 set FC_DB=data\dev.db
 python -m forgetcheck init
 python -m forgetcheck import tests\fixtures\bundle_fixture --dev
+python -m forgetcheck import testsixturesundle_fixture_mm --dev
+python -m forgetcheck import testsixturesundle_fixture_correct --dev
 ```
 
 ## Who owns what (one owner per folder; ask before editing someone else's)
