@@ -28,12 +28,14 @@ def run(name):
     for q in QUESTIONS:
         msgs = [{"role": "system", "content": "Answer only from the context. Context: " + CONTEXT},
                 {"role": "user", "content": q}]
-        ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt")
+        # return_dict=True: newer transformers return a dict here, older ones a tensor
+        enc = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors="pt", return_dict=True)
         t = time.time()
         with torch.no_grad():
-            out = model.generate(ids, max_new_tokens=60, do_sample=False)
+            out = model.generate(**enc, max_new_tokens=60, do_sample=False,
+                                 pad_token_id=tok.pad_token_id or tok.eos_token_id)
         times.append(time.time() - t)
-        answers.append(tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True).strip().replace("\n", " "))
+        answers.append(tok.decode(out[0, enc["input_ids"].shape[1]:], skip_special_tokens=True).strip().replace("\n", " "))
     return load, times, answers
 
 

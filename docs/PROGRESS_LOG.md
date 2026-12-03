@@ -154,3 +154,14 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - A10: app/knowledge_tab.py (knowledge_rows, render_knowledge_tab, render_update_widget calling the real fixes and answering path).
 - A11: forgetcheck/serving/load_cases.py: loads site_A-D reports as case documents. Site-C records named in the planted-facts file are loaded WITH the wrong term (SYNTHETIC), as the hospital holds them. warm_cache answers fixed questions through the real serving path before any request exists.
 - Test: after rag_delete the RAG layer passes but the warmed cache still cites the patient (cache fails); after cache_invalidate the cache passes but the weights are unchanged (STILL REMEMBERED). 63 tests pass.
+
+## 2026-12-04: FT-10 on the presenting laptop; real database loaded; FC-003 UPDATE verified live with a real LLM
+- FT-10 (this laptop = Shravani's presenting laptop, 14 threads; transformers 5.25.1):
+  - Qwen2.5-0.5B-Instruct: load 14.8 s, median 1.2 s per answer (max 1.3 s), inside the 10 s rule. On FT-10's synthetic context it answered the history question wrong (named the new protocol).
+  - Llama-3.2-1B-Instruct: skipped, because this laptop has no Hugging Face login for the gated model (owner to run `huggingface-cli login`).
+  - Fixed ft10_cpu_generation.py for the transformers-5 chat-template return type (return_dict=True), the same issue as fixed earlier in F1.
+- Real DB (data/forgetcheck.db, gitignored): 8 FICTIONAL guidelines (v1 state), 160 site case documents (site-C planted records loaded WITH the wrong term), cache warmed by the real generator (4 answers in 58 s incl. model load). FC-001's two answers cite 10874168-1@1.
+- FC-003 (GL-012 v1 -> v2), live, Qwen generator, stored verdicts:
+  - after guideline_version_update without invalidation: OLD ANSWER REMAINS (block). The cache still cited GL-012 v1; the exact cached question got KESTREL while both paraphrases got ORIOLE; retrieval, history and unrelated passed.
+  - after cache_invalidate: CORRECTED (approve). All current questions name ORIOLE only; history still names KESTREL; unrelated guidelines unchanged.
+- D7 (generator): Qwen2.5-0.5B-Instruct kept as the live generator. In the real setup (both versions retrieved, labelled active/superseded) it answers the history question correctly. Llama comparison pending the HF login.
