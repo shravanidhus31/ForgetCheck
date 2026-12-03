@@ -118,3 +118,10 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Implemented read-only training membership, lineage across manifests, adapters, model versions, all RAG document versions and cache citations, and consent and licence lookup. M-Lite heads appear beside their request-level version in the existing Lineage format.
 - All 42 tests passed. A read-only check against the existing dev database found FIX-v1 and FIX-B-v1 for FIXTURE-000, no affected versions for FIXTURE-008, and the affected heads for MMFIX-000.
 - Next: review N2 before committing it or starting N3 intake.
+
+## 2026-12-04 — N3 request intake (Niyati)
+- Checked PAPER_CHECK.md section 2 and Porter Box 2 for intake, authority, scope and trigger, and Box 1 for timelines.
+- Wrote ten FIXTURE test cases before changing the service. They initially failed at the create_request stub.
+- Implemented simulated authorization from the roles table, default and supplied triggers, a 30-day deadline, automatic and supplied request IDs, and audit events for creation and status changes. Blocked submissions retain the reason in the audit log. Intake leaves approval to the release gate.
+- All 52 tests passed. An in-memory copy of the existing development database accepted patient REMOVE, blocked patient UPDATE and logged a transition to INVESTIGATED. The source database was opened read-only.
+- Next: N3 review before committing it or starting N4 containment.
