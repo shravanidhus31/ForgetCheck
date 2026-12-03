@@ -29,6 +29,12 @@ ZENODO_RECORD = "20416562"   # MultiCaRe v3.0.1 (27 May 2026)
 TABLES = ["metadata.parquet", "cases.parquet", "captions_and_labels.csv", "data_dictionary.csv"]
 IMAGE_ZIPS = [f"PMC{i}.zip" for i in range(1, 10)]
 HEADS = ("img", "txt", "joint")
+# Designs (rules: multimodal.ladder). A = classify (owner's choice); B = match (fallback, per-patient by design).
+DESIGNS = {
+    "A": {"kind": "classify", "heads": ("img", "txt", "joint"), "prefix": "M", "partial_retrains": ("joint",)},
+    "B": {"kind": "match", "heads": ("img", "txt"), "prefix": "MB", "partial_retrains": ("img",)},
+}
+TAU = 0.07
 MLITE_MODEL = "M-Lite: frozen ResNet18 (ImageNet-1k v1) + all-MiniLM-L6-v2; trainable MLP heads"
 DERIVED_HEADER = ("Source: MultiCaRe v3.0.1 (Zenodo 20416562; CC BY-NC-SA 4.0 as a whole, per-item licences kept). "
                   "Changes: subset, pools and labels assigned by ForgetCheck. Synthetic: no.")
@@ -78,7 +84,14 @@ def eligible_cases(meta, cases, labels, min_year: int = 2024) -> tuple[list[dict
     _need(labels, ["file_id", "patient_id", "license", "image_type"], "captions_and_labels.csv")
     counts = {"cases_total": int(len(cases)), "images_total": int(len(labels))}
     years = dict(zip(meta["article_id"].astype(str), meta["year"]))
-    pmids = dict(zip(meta["article_id"].astype(str), meta["pmid"])) if "pmid" in meta.columns else {}
+    def _pmid(v) -> str:                      # pandas turns PMIDs into floats when some are missing
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return str(v or "")
+        return "" if f != f else str(int(f))  # NaN -> ""
+    pmids = ({a: _pmid(v) for a, v in zip(meta["article_id"].astype(str), meta["pmid"])}
+             if "pmid" in meta.columns else {})
     keep, seen_articles = {}, set()
     for r in cases.sort_values("case_id").itertuples(index=False):
         a = str(r.article_id)
@@ -92,7 +105,7 @@ def eligible_cases(meta, cases, labels, min_year: int = 2024) -> tuple[list[dict
             continue
         seen_articles.add(a)
         keep[str(r.case_id)] = {"case_uid": str(r.case_id), "article_id": a, "year": y,
-                                "pmid": str(pmids.get(a) or ""), "text": text,
+                                "pmid": pmids.get(a, ""), "text": text,
                                 "age": getattr(r, "age", None), "gender": getattr(r, "gender", None)}
     counts["cases_2024plus_one_per_article"] = len(keep)
     nd = re.compile(r"\bND\b", re.I)
@@ -131,6 +144,17 @@ def fetch_images(cands: list[dict], vm_dir: str, keep_zips: bool = False) -> dic
             os.remove(zp)
         print(f"{z}: {len(found)}/{len(want)} images found so far")
     return found
+
+
+def image_ok(path: str) -> bool:
+    """A case counts as 'with image' only if its file opens as an image (rules: image file present)."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            im.convert("RGB").load()
+        return True
+    except Exception:
+        return False
 
 
 def assign_pools(cands: list[dict], mm_rules: dict) -> tuple[list[dict], dict]:
@@ -219,105 +243,190 @@ def head_inputs(feats: dict, head: str):
             "joint": np.concatenate([feats["img"], feats["txt"]], axis=1)}[head]
 
 
-# ------------------------------------------------------------------ 4-5. models, F1-M, bundle
+# ------------------------------------------------------------------ 3b. matching heads (design B)
+def _unit(X):
+    import numpy as np
+    return X / np.clip(np.linalg.norm(X, axis=1, keepdims=True), 1e-12, None)
+
+
+def train_match_head(src, dst, seed: int, hidden: int = 256, epochs: int = 300, lr: float = 1e-3,
+                     weight_decay: float = 0.0, tau: float = TAU):
+    """Maps one modality into the other's (unit-normalised) feature space; InfoNCE over the training pairs."""
+    import torch
+    torch.manual_seed(seed)
+    m = torch.nn.Sequential(torch.nn.Linear(src.shape[1], hidden), torch.nn.ReLU(), torch.nn.Linear(hidden, dst.shape[1]))
+    opt = torch.optim.Adam(m.parameters(), lr=lr, weight_decay=weight_decay)
+    X, Y = torch.tensor(src, dtype=torch.float32), torch.tensor(_unit(dst), dtype=torch.float32)
+    tgt = torch.arange(len(X))
+    loss = None
+    for _ in range(epochs):
+        opt.zero_grad()
+        P = torch.nn.functional.normalize(m(X), dim=1)
+        loss = torch.nn.functional.cross_entropy(P @ Y.T / tau, tgt)
+        loss.backward()
+        opt.step()
+    return m.eval(), float(loss.detach())
+
+
+def score_match_head(m, src_rows, own_dst_rows, distract_dst, distract_ids, row_ids, tau: float = TAU) -> list[dict]:
+    """Per case: candidates = own partner + every fixed distractor except itself.
+    loss = -log p(own partner), conf = p(own partner), entropy over the candidates."""
+    import numpy as np, torch
+    with torch.no_grad():
+        P = torch.nn.functional.normalize(m(torch.tensor(src_rows, dtype=torch.float32)), dim=1).double().numpy()
+    own, dis = _unit(own_dst_rows).astype("float64"), _unit(distract_dst).astype("float64")
+    out = []
+    for k, rid in enumerate(row_ids):
+        keep = [j for j, d in enumerate(distract_ids) if d != rid]
+        logits = np.concatenate([[own[k] @ P[k]], dis[keep] @ P[k]]) / tau
+        logits -= logits.max()
+        p = np.exp(logits) / np.exp(logits).sum()
+        out.append({"loss": float(-np.log(max(p[0], 1e-12))), "conf": float(p[0]),
+                    "entropy": float(-(p * np.log(np.clip(p, 1e-12, None))).sum())})
+    return out
+
+
+# ------------------------------------------------------------------ 4. one design = how to fit and score a head
+class Design:
+    def __init__(self, name: str, cases: list[dict], feats: dict, n_classes: int, mm_rules: dict):
+        self.name, self.spec = name, DESIGNS[name]
+        self.heads, self.prefix = self.spec["heads"], self.spec["prefix"]
+        self.cases, self.feats, self.n_classes = cases, feats, n_classes
+        self.idx = {c["case_uid"]: i for i, c in enumerate(cases)}
+        import numpy as np
+        self.y = np.array([c["label"] for c in cases])
+        self.ht = mm_rules["head_training"]
+        self.distract = sorted(c["case_uid"] for c in cases if c["pool"] == "heldout")
+
+    def _rows(self, uids):
+        return [self.idx[u] for u in uids]
+
+    def _src_dst(self, head):
+        if self.spec["kind"] == "classify":
+            return head_inputs(self.feats, head), None
+        return (self.feats["img"], self.feats["txt"]) if head == "img" else (self.feats["txt"], self.feats["img"])
+
+    def fit(self, head, uids, seed):
+        r, ht = self._rows(uids), self.ht
+        src, dst = self._src_dst(head)
+        if self.spec["kind"] == "classify":
+            return train_head(src[r], self.y[r], self.n_classes, seed, ht["hidden"], ht["epochs"], ht["lr"],
+                              ht["weight_decay"])
+        return train_match_head(src[r], dst[r], seed, ht["hidden"], ht["epochs"], ht["lr"], ht["weight_decay"])
+
+    def score(self, m, head, uids):
+        r = self._rows(uids)
+        src, dst = self._src_dst(head)
+        if self.spec["kind"] == "classify":
+            return score_head(m, src[r], self.y[r])
+        dr = self._rows(self.distract)
+        return score_match_head(m, src[r], dst[r], dst[dr], self.distract, uids)
+
+
+def f1m(design: Design) -> dict:
+    """F1-M (same rule as F1, per head) on the feasibility pools only."""
+    from fc_colab import f1_analysis
+    fA = sorted(c["case_uid"] for c in design.cases if c["pool"] == "feasM_A")
+    fB = sorted(c["case_uid"] for c in design.cases if c["pool"] == "feasM_B")
+    feas, setA = fA + fB, set(fA)
+    feas_cases = [{"pool": "feas_A" if u in setA else "feas_B"} for u in feas]
+    out = {}
+    for h in design.heads:
+        S = {name: design.score(design.fit(h, uids, seed)[0], h, feas)
+             for name, uids, seed in (("A1", fA, 1), ("A2", fA, 2), ("B1", fB, 1))}
+        out[h] = f1_analysis(feas_cases, S, metric="loss")
+        print(f"F1-M design {design.name} head {h}: PASS={out[h]['PASS']}  median effect {out[h]['median_effect']:.3f}"
+              f"  p95 noise {out[h]['p95_seed_noise_nonmember']:.3f}  separated {out[h]['frac_cases_separated']:.2f}")
+    return out
+
+
+def choose_design(cases, feats, n_classes, mm_rules) -> tuple[str, dict]:
+    """The pre-registered ladder: A if every A head passes F1-M; else B if every B head passes; else A."""
+    ladder = {"A": f1m(Design("A", cases, feats, n_classes, mm_rules))}
+    if all(r["PASS"] for r in ladder["A"].values()):
+        return "A", ladder
+    ladder["B"] = f1m(Design("B", cases, feats, n_classes, mm_rules))
+    if all(r["PASS"] for r in ladder["B"].values()):
+        return "B", ladder
+    return "A", ladder
+
+
+# ------------------------------------------------------------------ 5. models and bundle
 def run_mlite(cases: list[dict], feats: dict, n_classes: int, mm_rules: dict, out_dir: str, run_id: str,
               target: str | None = None, fixture: bool = False, env: dict | None = None,
-              code_sha256: str | None = None, extra_settings: dict | None = None) -> dict:
-    """Train every head model, run F1-M, score, and write a ForgetCheck bundle to out_dir.
+              code_sha256: str | None = None, extra_settings: dict | None = None,
+              design: str | None = None, ladder: dict | None = None) -> dict:
+    """Train every head model of the chosen design, score, and write a ForgetCheck bundle to out_dir.
 
-    cases[i] must carry case_uid, pool, label (and pmid, year, text_sha256 or text); feats[...] row i = cases[i].
+    design=None runs the pre-registered ladder (choose_design). cases[i] carries case_uid, pool, label
+    (and pmid, year, text_sha256 or text); feats["img"/"txt"] row i = cases[i].
     """
-    import numpy as np, torch
-    from fc_colab import f1_analysis
+    import torch
     t0 = time.time()
-    ht = mm_rules["head_training"]
-    K = mm_rules["k_references"]
+    if design is None:
+        design, ladder = choose_design(cases, feats, n_classes, mm_rules)
+    elif ladder is None:
+        ladder = {design: f1m(Design(design, cases, feats, n_classes, mm_rules))}
+    D = Design(design, cases, feats, n_classes, mm_rules)
+    P, K = D.prefix, mm_rules["k_references"]
     os.makedirs(os.path.join(out_dir, "adapters"), exist_ok=True)
-    idx = {c["case_uid"]: i for i, c in enumerate(cases)}
-    y_all = np.array([c["label"] for c in cases])
     target = target or choose_target(cases, mm_rules["subset_seed"])
     site = sorted(c["case_uid"] for c in cases if c["pool"] == "site_M")
     minus = [u for u in site if u != target]
     scored = [c["case_uid"] for c in cases if c["pool"] in ("site_M", "decoy", "calibration", "heldout")]
-
-    def fit(head, uids, seed):
-        rows = [idx[u] for u in uids]
-        m, last = train_head(head_inputs(feats, head)[rows], y_all[rows], n_classes, seed, ht["hidden"],
-                             ht["epochs"], ht["lr"], ht["weight_decay"])
-        return m, last
-
-    def scores_of(m, head, uids):
-        rows = [idx[u] for u in uids]
-        return score_head(m, head_inputs(feats, head)[rows], y_all[rows])
-
-    # F1-M (feasibility pools only)
-    f1m = {}
-    fA = sorted(c["case_uid"] for c in cases if c["pool"] == "feasM_A")
-    fB = sorted(c["case_uid"] for c in cases if c["pool"] == "feasM_B")
-    feas = fA + fB
-    feas_cases = [{"pool": "feas_A" if u in set(fA) else "feas_B"} for u in feas]
-    for h in HEADS:
-        S = {}
-        for name, uids, seed in (("A1", fA, 1), ("A2", fA, 2), ("B1", fB, 1)):
-            m, _ = fit(h, uids, seed)
-            S[name] = scores_of(m, h, feas)
-        f1m[h] = f1_analysis(feas_cases, S, metric="loss")
-        print(f"F1-M {h}: PASS={f1m[h]['PASS']}  median effect {f1m[h]['median_effect']:.3f}  "
-              f"p95 noise {f1m[h]['p95_seed_noise_nonmember']:.3f}  separated {f1m[h]['frac_cases_separated']:.2f}")
-
-    adapters, versions, score_rows = [], [], []
     pool_of = {c["case_uid"]: c["pool"] for c in cases}
+    adapters, versions, score_rows = [], [], []
 
     def save(m, aid, manifest_id, seed, role, head, last_loss):
-        path = os.path.join("adapters", f"{aid}.pt")
+        path = f"adapters/{aid}.pt"
         torch.save(m.state_dict(), os.path.join(out_dir, path))
         adapters.append({"adapter_id": aid, "site": "M", "manifest_id": manifest_id, "seed": seed, "role": role,
                          "head": head, "final_train_loss": last_loss, "path": path,
                          "sha256": sha256_file(os.path.join(out_dir, path))})
 
     def add_scores(vid, m, head):
-        for u, s in zip(scored, scores_of(m, head, scored)):
-            score_rows.append({"model_version": vid, "case_uid": u, "pool": pool_of[u], **s})
+        for u, sc in zip(scored, D.score(m, head, scored)):
+            score_rows.append({"model_version": vid, "case_uid": u, "pool": pool_of[u], **sc})
 
-    def version(vid, adapters_map, role, parent=None, excluded=(), status="candidate"):
-        versions.append({"version_id": vid, "base_model": MLITE_MODEL, "adapters": adapters_map, "role": role,
-                         "parent_version": parent, "excluded_ids": list(excluded), "status": status})
+    def version(vid, amap, role, parent=None, excluded=(), status="candidate"):
+        versions.append({"version_id": vid, "base_model": f"{MLITE_MODEL} [design {design}]", "adapters": amap,
+                         "role": role, "parent_version": parent, "excluded_ids": list(excluded), "status": status})
 
-    version("M-v1", {h: f"M-{h}-v1" for h in HEADS}, "original", status="active")
-    version("M-v2-exact", {h: f"M-{h}-v2" for h in HEADS}, "candidate:exact_retrain", "M-v1", [target])
-    version("M-v2-partial", {"img": "M-img-v1", "txt": "M-txt-v1", "joint": "M-joint-v2"},
-            "candidate:partial_joint_only", "M-v1", [target])
-    for h in HEADS:
-        m, last = fit(h, site, 0)
-        save(m, f"M-{h}-v1", "M-train-full", 0, "original", h, last)
-        version(f"M-v1@{h}", {h: f"M-{h}-v1"}, "original", status="active")
-        add_scores(f"M-v1@{h}", m, h)
+    part = D.spec["partial_retrains"]
+    version(f"{P}-v1", {h: f"{P}-{h}-v1" for h in D.heads}, "original", status="active")
+    version(f"{P}-v2-exact", {h: f"{P}-{h}-v2" for h in D.heads}, "candidate:exact_retrain", f"{P}-v1", [target])
+    version(f"{P}-v2-partial", {h: f"{P}-{h}-v2" if h in part else f"{P}-{h}-v1" for h in D.heads},
+            "candidate:partial_" + "_".join(part) + "_only", f"{P}-v1", [target])
+    for h in D.heads:
+        m, last = D.fit(h, site, 0)
+        save(m, f"{P}-{h}-v1", "M-train-full", 0, "original", h, last)
+        version(f"{P}-v1@{h}", {h: f"{P}-{h}-v1"}, "original", status="active")
+        add_scores(f"{P}-v1@{h}", m, h)
         for s in range(1, K + 1):
-            m, last = fit(h, minus, s)
-            save(m, f"M-{h}-ref{s}", "M-train-minus-target", s, "reference", h, last)
-            version(f"M-ref{s}@{h}", {h: f"M-{h}-ref{s}"}, "reference", f"M-v1@{h}", [target])
-            add_scores(f"M-ref{s}@{h}", m, h)
-        m, last = fit(h, minus, K + 1)
-        save(m, f"M-{h}-v2", "M-train-minus-target", K + 1, "candidate:exact_retrain", h, last)
-        version(f"M-v2-exact@{h}", {h: f"M-{h}-v2"}, "candidate:exact_retrain", f"M-v1@{h}", [target])
-        add_scores(f"M-v2-exact@{h}", m, h)
-        # partial fix: only the joint head is retrained; img/txt keep the original (unchanged) head
-        partial_adapter = f"M-{h}-v2" if h == "joint" else f"M-{h}-v1"
-        version(f"M-v2-partial@{h}", {h: partial_adapter}, "candidate:partial_joint_only", f"M-v1@{h}", [target])
+            m, last = D.fit(h, minus, s)
+            save(m, f"{P}-{h}-ref{s}", "M-train-minus-target", s, "reference", h, last)
+            version(f"{P}-ref{s}@{h}", {h: f"{P}-{h}-ref{s}"}, "reference", f"{P}-v1@{h}", [target])
+            add_scores(f"{P}-ref{s}@{h}", m, h)
+        m, last = D.fit(h, minus, K + 1)
+        save(m, f"{P}-{h}-v2", "M-train-minus-target", K + 1, "candidate:exact_retrain", h, last)
+        version(f"{P}-v2-exact@{h}", {h: f"{P}-{h}-v2"}, "candidate:exact_retrain", f"{P}-v1@{h}", [target])
+        add_scores(f"{P}-v2-exact@{h}", m, h)
+        version(f"{P}-v2-partial@{h}", {h: f"{P}-{h}-v2" if h in part else f"{P}-{h}-v1"},
+                "candidate:partial_" + "_".join(part) + "_only", f"{P}-v1@{h}", [target])
 
-    manifest_cases = []
-    for c in cases:
-        manifest_cases.append({"case_uid": c["case_uid"], "pmid": c.get("pmid", ""), "year": int(c.get("year", 0)),
-                               "pool": c["pool"], "site": c.get("site"), "title": "",
-                               "text_sha256": c.get("text_sha256") or sha256_text(c.get("text", "")),
-                               "gender": c.get("gender")})
+    manifest_cases = [{"case_uid": c["case_uid"], "pmid": c.get("pmid", ""), "year": int(c.get("year", 0)),
+                       "pool": c["pool"], "site": c.get("site"), "title": "",
+                       "text_sha256": c.get("text_sha256") or sha256_text(c.get("text", "")),
+                       "gender": c.get("gender")} for c in cases]
     manifest = {"cases": manifest_cases, "training_sets": {
         "M-train-full": {"site": "M", "case_uids": site, "description": "M-Lite site M, all cases"},
         "M-train-minus-target": {"site": "M", "case_uids": minus, "description": "M-Lite site M without the target"}}}
-    run_info = {"run_id": run_id, "kind": "M1_mlite", "fixture": fixture, "model": MLITE_MODEL, "env": env or {},
-                "code_sha256": code_sha256, "seeds": list(range(0, K + 2)),
-                "settings": {"head_training": ht, "k_references": K, "n_classes": n_classes, "target": target,
-                             "f1m": f1m, **(extra_settings or {})},
+    run_info = {"run_id": run_id, "kind": "M1_mlite", "fixture": fixture, "model": f"{MLITE_MODEL} [design {design}]",
+                "env": env or {}, "code_sha256": code_sha256, "seeds": list(range(0, K + 2)),
+                "settings": {"design": design, "design_spec": {k: list(v) if isinstance(v, tuple) else v
+                                                               for k, v in D.spec.items()},
+                             "head_training": mm_rules["head_training"], "k_references": K, "n_classes": n_classes,
+                             "target": target, "f1m": ladder[design], "f1m_ladder": ladder, **(extra_settings or {})},
                 "finished": now(), "wall_seconds": round(time.time() - t0, 1), "outcome": "ok"}
     files = {"manifest.json": manifest, "adapters.json": adapters, "model_versions.json": versions}
     for name, obj in files.items():
@@ -329,8 +438,9 @@ def run_mlite(cases: list[dict], feats: dict, n_classes: int, mm_rules: dict, ou
     with open(os.path.join(out_dir, "scores.jsonl"), "w", encoding="utf-8") as f:
         for r in score_rows:
             f.write(json.dumps(r) + "\n")
-    listed = sorted(list(files) + ["run_info.json", "scores.jsonl"] + [a["path"].replace("\\", "/") for a in adapters])
+    listed = sorted(list(files) + ["run_info.json", "scores.jsonl"] + [a["path"] for a in adapters])
     with open(os.path.join(out_dir, "SHA256SUMS"), "w", encoding="utf-8") as f:
         for rel in listed:
             f.write(f"{sha256_file(os.path.join(out_dir, rel))}  {rel}\n")
-    return {"target": target, "f1m": f1m, "n_versions": len(versions), "n_scores": len(score_rows)}
+    return {"design": design, "target": target, "ladder": ladder, "n_versions": len(versions),
+            "n_scores": len(score_rows), "prefix": P}

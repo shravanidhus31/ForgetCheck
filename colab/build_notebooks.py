@@ -170,6 +170,120 @@ Copy the printed output of cells 2 and 5 into the chat. Do **not** paste case te
 ]
 
 
+M1 = [
+    md(r"""
+# ForgetCheck M-Lite (M1): a small, real multimodal removal experiment
+
+**Rules:** `rules/rules_mvp.yaml`, section `multimodal` (written 3 Dec 2026 before any MultiCaRe data was loaded). This notebook applies them. It does not choose anything itself.
+
+**What it builds (plain words):**
+- Each case = one image + its case narrative, from MultiCaRe (open case reports from PubMed Central).
+- Two frozen, pretrained encoders turn them into numbers: ResNet18 for the image, MiniLM for the narrative.
+- Small trainable heads learn from those numbers. "Removing a patient" means retraining the heads without that patient.
+
+**The ladder (fixed in advance):**
+1. **Design A (your choice):** heads `img`, `txt` and `joint` predict the image type. Used if the per-head feasibility test **F1-M** passes on every head.
+2. **Design B:** heads `img` and `txt` each learn to pick out that patient's own partner (image ↔ narrative). Used if A fails and every B head passes.
+3. **Otherwise:** design A is reported; ForgetCheck will answer INCONCLUSIVE (it refuses to certify).
+
+**Models built for the chosen design:**
+- the original;
+- 5 clean retrains without the removal target;
+- the exact fix (every head retrained);
+- the partial fix (one head retrained, the rest untouched: a planted incomplete fix).
+
+**Data rules:**
+- Case text and images go to `MyDrive/forgetcheck/data/multicare/` only.
+- The run folder gets IDs, hashes and numbers.
+- Licence: MultiCaRe as a whole is CC BY-NC-SA 4.0; per-image licences are kept and no-derivatives (ND) rows are excluded.
+"""),
+    md("## 0. Setup. Runtime → GPU (any; T4 is fine). The heads train on CPU; the GPU only speeds up feature extraction"),
+    code(r"""
+!pip -q install peft sentence-transformers
+from google.colab import drive
+drive.mount('/content/drive')
+import os, sys, json, time, yaml, torch
+FC = '/content/drive/MyDrive/forgetcheck'
+CODE, DATA = f'{FC}/code', f'{FC}/data/multicare'
+RUN_ID = 'M1_' + time.strftime('%Y%m%d_%H%M%S')
+RUN, VM = f'{FC}/runs/{RUN_ID}', '/content/fc_vm_m'
+for d in (DATA, RUN, VM): os.makedirs(d, exist_ok=True)
+for f in ('fc_colab.py', 'fc_mm.py', 'rules_mvp.yaml'):
+    assert os.path.exists(f'{CODE}/{f}'), f'Copy {f} from the repo to MyDrive/forgetcheck/code/'
+sys.path.insert(0, CODE)
+import importlib, fc_colab, fc_mm; importlib.reload(fc_colab); importlib.reload(fc_mm)
+RULES = yaml.safe_load(open(f'{CODE}/rules_mvp.yaml'))
+MM = RULES['multimodal']
+DEVICE = 'cuda' if torch.cuda.is_available() else 'cpu'
+ENV = fc_colab.env_info(); print(ENV, DEVICE)
+CODE_SHA = {f: fc_mm.sha256_file(f'{CODE}/{f}') for f in ('fc_colab.py', 'fc_mm.py', 'rules_mvp.yaml')}
+print({k: v[:16] for k, v in CODE_SHA.items()})
+"""),
+    md("## 1. MultiCaRe tables and the eligibility rules (2024+, non-ND licence, one image per case, one case per article)"),
+    code(r"""
+import pandas as pd
+paths = {t: fc_mm.download(t, VM) for t in fc_mm.TABLES}
+TABLE_SHA = {t: fc_mm.sha256_file(p) for t, p in paths.items()}
+meta = pd.read_parquet(paths['metadata.parquet'])
+cases_df = pd.read_parquet(paths['cases.parquet'])
+labels = pd.read_csv(paths['captions_and_labels.csv'])
+print('metadata', meta.shape, list(meta.columns)[:12])
+print('cases', cases_df.shape, list(cases_df.columns))
+print('labels', labels.shape, list(labels.columns)[:14])
+cands, counts = fc_mm.eligible_cases(meta, cases_df, labels, min_year=2024)
+print(json.dumps(counts, indent=1))
+"""),
+    md("## 2. Images (extract only the files we need from the zips), then top-4 image types and pools (seed 20261204)"),
+    code(r"""
+found = fc_mm.fetch_images(cands, VM)
+with_img = [c for c in cands if c['file_id'] in found and fc_mm.image_ok(found[c['file_id']])]
+counts['with_image_file'] = len(with_img)
+print('cases with an image file:', len(with_img), 'of', len(cands))
+cases, pool_info = fc_mm.assign_pools(with_img, MM)
+print(json.dumps(pool_info, indent=1))
+# case text and images -> Drive data folder only
+import shutil
+os.makedirs(f'{DATA}/images', exist_ok=True)
+with open(f'{DATA}/subset_m1.jsonl', 'w', encoding='utf-8') as f:
+    f.write(json.dumps({'_header': fc_mm.DERIVED_HEADER, 'subset_seed': MM['subset_seed']}) + '\n')
+    for c in cases:
+        shutil.copy(found[c['file_id']], f"{DATA}/images/{c['file_id']}")
+        f.write(json.dumps({k: c[k] for k in ('case_uid', 'article_id', 'pmid', 'year', 'pool', 'file_id',
+                                               'license', 'image_type', 'label', 'text', 'age', 'gender')},
+                           ensure_ascii=False, default=str) + '\n')
+"""),
+    md("## 3. Frozen encoders, run once: ResNet18 on each image, MiniLM on each case narrative (captions are not used)"),
+    code(r"""
+import numpy as np
+t0 = time.time()
+img = fc_mm.image_features([found[c['file_id']] for c in cases], DEVICE)
+txt = fc_mm.text_features([c['text'] for c in cases], DEVICE)
+FEATS = {'img': img, 'txt': txt}
+np.savez(f'{DATA}/features_m1.npz', img=img, txt=txt, case_uid=np.array([c['case_uid'] for c in cases]))
+print('features', img.shape, txt.shape, 'seconds', round(time.time() - t0, 1))
+"""),
+    md("## 4. The ladder (F1-M per head), then every model of the chosen design, and the bundle"),
+    code(r"""
+out = fc_mm.run_mlite(cases, FEATS, len(pool_info['classes']), MM, RUN, RUN_ID, env=ENV,
+                      code_sha256=json.dumps(CODE_SHA, sort_keys=True),
+                      extra_settings={'tables_sha256': TABLE_SHA, 'counts': counts, 'pool_info': pool_info,
+                                      'zenodo_record': fc_mm.ZENODO_RECORD})
+summary = {'run_id': RUN_ID, 'design_used': out['design'], 'target': out['target'],
+           'f1m': {d: {h: {k: r[k] for k in ('PASS', 'median_effect', 'p95_seed_noise_nonmember',
+                                             'frac_cases_separated')} for h, r in res.items()}
+                   for d, res in out['ladder'].items()},
+           'n_versions': out['n_versions'], 'n_scores': out['n_scores'], 'counts': counts,
+           'classes': pool_info['classes']}
+print(json.dumps(summary, indent=1, default=str))
+print('Bundle saved to', RUN)
+"""),
+    md("""
+## 5. Send back
+Copy the printed output of cells 1, 2 and 4 into the chat (numbers and IDs only, never case text). Shravani downloads the run folder to `artifacts/runs/` and imports it with `python -m forgetcheck import <folder>`.
+"""),
+]
+
+
 def write(name, cells):
     nb = {"cells": cells, "metadata": {"accelerator": "GPU", "colab": {"provenance": []},
           "kernelspec": {"display_name": "Python 3", "name": "python3"}}, "nbformat": 4, "nbformat_minor": 0}
@@ -181,3 +295,4 @@ def write(name, cells):
 
 if __name__ == "__main__":
     write("F1_feasibility.ipynb", F1)
+    write("M1_mlite.ipynb", M1)

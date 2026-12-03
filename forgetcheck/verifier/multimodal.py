@@ -29,9 +29,9 @@ from forgetcheck.verifier.verdicts import combine
 HEADS = ("img", "txt", "joint")
 
 
-def head_versions(con, version_id: str) -> dict[str, ModelVersion]:
+def head_versions(con, version_id: str, heads=HEADS) -> dict[str, ModelVersion]:
     out = {}
-    for h in HEADS:
+    for h in heads:
         row = con.execute("SELECT json FROM model_versions WHERE version_id = ?", (f"{version_id}@{h}",)).fetchone()
         if row:
             out[h] = ModelVersion.model_validate_json(row["json"])
@@ -57,8 +57,10 @@ def _f1m_status(con, head_version: ModelVersion) -> tuple[bool | None, str]:
 
 
 def check_remove_multimodal(con, req: Request, cand: ModelVersion, rules):
-    heads = head_versions(con, cand.version_id)
-    missing = [h for h in HEADS if h not in heads]
+    # the heads are those of the candidate's design (design A: img, txt, joint; design B: img, txt)
+    wanted = [h for h in HEADS if h in cand.adapters] or list(HEADS)
+    heads = head_versions(con, cand.version_id, wanted)
+    missing = [h for h in wanted if h not in heads]
     checks: list[tuple[CheckResult, VerdictName | None]] = []
     raw: dict = {"track": "M-Lite", "per_head": {}}
     if missing:
@@ -66,7 +68,7 @@ def check_remove_multimodal(con, req: Request, cand: ModelVersion, rules):
                                    reason=f"candidate has no version for head(s) {missing}",
                                    provenance=Provenance(kind=ProvKind.LIVE)), VerdictName.INCONCLUSIVE))
         return checks, raw
-    for i, h in enumerate(HEADS):
+    for i, h in enumerate(wanted):
         hv = heads[h]
         hchecks, hraw = check_remove(con, req, hv, rules)
         ok, why = _f1m_status(con, hv)

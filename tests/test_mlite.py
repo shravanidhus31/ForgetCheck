@@ -22,8 +22,9 @@ HEADS = ("img", "txt", "joint")
 MEMBER, NONMEMBER, NOISE = 0.05, 1.4, 0.03      # made-up loss levels
 
 
-def write_mm_fixture(out: Path, f1m_pass=None):
-    """Hand-made M-Lite bundle: M-v1 (original), 5 refs, M-v2-exact, M-v2-partial (joint head only)."""
+def write_mm_fixture(out: Path, f1m_pass=None, heads=HEADS, partial=("joint",)):
+    """Hand-made M-Lite bundle: M-v1 (original), 5 refs, M-v2-exact, M-v2-partial (only `partial` heads retrained)."""
+    HEADS = heads
     f1m_pass = f1m_pass or {h: True for h in HEADS}
     out.mkdir(parents=True, exist_ok=True)
     r = random.Random(0)
@@ -53,8 +54,8 @@ def write_mm_fixture(out: Path, f1m_pass=None):
 
     V("M-v1", {h: f"M-{h}-v1" for h in HEADS}, "original")
     V("M-v2-exact", {h: f"M-{h}-v2" for h in HEADS}, "candidate:exact_retrain", "M-v1", [target])
-    V("M-v2-partial", {"img": "M-img-v1", "txt": "M-txt-v1", "joint": "M-joint-v2"}, "candidate:partial", "M-v1",
-      [target])
+    V("M-v2-partial", {h: f"M-{h}-v2" if h in partial else f"M-{h}-v1" for h in HEADS}, "candidate:partial",
+      "M-v1", [target])
     for h in HEADS:
         adapters.append({"adapter_id": f"M-{h}-v1", "site": "M", "manifest_id": "M-train-full", "seed": 0,
                          "role": "original"})
@@ -69,7 +70,7 @@ def write_mm_fixture(out: Path, f1m_pass=None):
                          "role": "candidate:exact_retrain"})
         V(f"M-v2-exact@{h}", {h: f"M-{h}-v2"}, "candidate:exact_retrain", f"M-v1@{h}", [target])
         score(f"M-v2-exact@{h}", minus)
-        V(f"M-v2-partial@{h}", {h: f"M-{h}-v2" if h == "joint" else f"M-{h}-v1"}, "candidate:partial",
+        V(f"M-v2-partial@{h}", {h: f"M-{h}-v2" if h in partial else f"M-{h}-v1"}, "candidate:partial",
           f"M-v1@{h}", [target])
     run_info = {"run_id": "FIXTURE_mm", "kind": "FIXTURE", "fixture": True, "model": "FIXTURE M-Lite",
                 "settings": {"f1m": {h: {"PASS": f1m_pass[h]} for h in HEADS}}}
@@ -141,19 +142,53 @@ def test_text_and_mlite_bundles_coexist(mm):
     assert next(c for c in ev.checks if c.name.startswith("heldout_floor")).status.value == "not_applicable"
 
 
-def test_real_training_code_runs_end_to_end_on_synthetic_features(tmp_path):
-    torch = pytest.importorskip("torch")
+def test_design_b_partial_fix_is_caught_on_the_txt_head(tmp_path):
+    """Design B (two matching heads): retraining only the img head leaves the txt head remembering."""
+    target, _ = write_mm_fixture(tmp_path / "b", heads=("img", "txt"), partial=("img",))
+    con = connect(tmp_path / "m.db")
+    init_db(con)
+    import_bundle(con, tmp_path / "b", allow_fixture=True)
+    add_request(con, "FC-M1", target)
+    ev, vd = verify(con, "FC-M1", "M-v2-partial")
+    assert vd.verdict.value == "STILL REMEMBERED"
+    assert {h: v["verdict"] for h, v in ev.raw["per_head"].items()} == {"img": "FORGOTTEN", "txt": "STILL REMEMBERED"}
+    _, vd = verify(con, "FC-M1", "M-v2-exact")
+    assert vd.verdict.value == "FORGOTTEN"
+
+
+@pytest.mark.parametrize("design,n_heads", [("A", 3), ("B", 2)])
+def test_real_training_code_runs_end_to_end_on_synthetic_features(tmp_path, design, n_heads):
+    pytest.importorskip("torch")
     sys.path.insert(0, str(Path(__file__).parent))
     import mlite_synthetic as S
     import fc_mm
     _, mmr = S.rules(load_rules)
     mmr["head_training"] = dict(mmr["head_training"], epochs=60)      # speed only; logic unchanged
     cases, feats, nc = S.make()
-    out = fc_mm.run_mlite(cases, feats, nc, mmr, str(tmp_path / "b"), "FIXTURE_mlite_smoke", fixture=True)
-    assert out["n_versions"] == 3 + 3 * (1 + 5 + 1 + 1)
+    out = fc_mm.run_mlite(cases, feats, nc, mmr, str(tmp_path / "b"), "FIXTURE_mlite_smoke", fixture=True,
+                          design=design)
+    assert out["n_versions"] == 3 + n_heads * (1 + 5 + 1 + 1)
     con = connect(tmp_path / "s.db")
     init_db(con)
     import_bundle(con, tmp_path / "b", allow_fixture=True)
     add_request(con, "FC-M4", next(c["case_uid"] for c in cases if c["pool"] == "decoy"))
-    _, vd = verify(con, "FC-M4", "M-v2-exact")
+    _, vd = verify(con, "FC-M4", f"{out['prefix']}-v2-exact")
     assert vd.verdict.value == "NOT IN MODEL"
+
+
+def test_ladder_picks_by_the_rule_not_by_us(monkeypatch):
+    """A when all A heads pass; B when A fails and all B heads pass; otherwise A (reported INCONCLUSIVE)."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import mlite_synthetic  # noqa: F401  (puts colab/ on sys.path)
+    import fc_mm
+    results = {}
+    monkeypatch.setattr(fc_mm, "f1m", lambda d: {h: {"PASS": results[d.name][h]} for h in d.heads})
+    monkeypatch.setattr(fc_mm, "Design", lambda name, *a: type("D", (), {"name": name,
+                                                                         "heads": fc_mm.DESIGNS[name]["heads"]})())
+    results.update(A={"img": True, "txt": True, "joint": True}, B={"img": True, "txt": True})
+    assert fc_mm.choose_design(None, None, 4, {})[0] == "A"
+    results.update(A={"img": False, "txt": True, "joint": True})
+    assert fc_mm.choose_design(None, None, 4, {})[0] == "B"
+    results.update(B={"img": True, "txt": False})
+    design, ladder = fc_mm.choose_design(None, None, 4, {})
+    assert design == "A" and set(ladder) == {"A", "B"}

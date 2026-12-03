@@ -99,3 +99,19 @@ multimodal:
     partial: "only the joint head retrained without the target; img and txt heads unchanged (planted incomplete fix)"
   verdict: "REMOVE rules above, applied to each head separately; the request passes only if every head passes; the overall verdict is the highest-precedence head verdict"
   not_covered: "the frozen encoders (ResNet18, MiniLM) and what they learned in pretraining"
+  # Ladder added 3 Dec 2026 after a SYNTHETIC trial showed classifier heads may not memorise single cases;
+  # still BEFORE any real M-Lite data was loaded (owner decision D13).
+  ladder:
+    step_1: "design A (classify: heads img, txt, joint; label = image type). Used if F1-M passes for EVERY head of design A."
+    step_2: "otherwise design B (match). Used if F1-M passes for EVERY head of design B."
+    step_3: "otherwise design A is reported as built; its failing heads are INCONCLUSIVE, so M-Lite verdicts are INCONCLUSIVE (ForgetCheck refuses to certify)."
+    report: "F1-M results of every design evaluated are shown, whichever design is used."
+  design_B:
+    heads: [img, txt]
+    img: "image features -> MLP -> the narrative-feature space; learns to pick out this case's own narrative"
+    txt: "narrative features -> MLP -> the image-feature space; learns to pick out this case's own image"
+    training: "InfoNCE over the training pairs (full batch), temperature 0.07; hidden 256, epochs 300, lr 0.001"
+    per_case_score: "loss = -log p(own partner) among {own partner} + every heldout-pool partner except itself (a fixed candidate set); conf = that p; entropy over the candidate set"
+    candidates:
+      exact: "both heads retrained without the target (seed 6)"
+      partial: "only the img head retrained without the target; the txt head unchanged (planted incomplete fix)"

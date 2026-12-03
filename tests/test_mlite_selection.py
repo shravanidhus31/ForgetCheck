@@ -1,0 +1,53 @@
+"""M-Lite data selection rules on small made-up tables shaped like MultiCaRe's documented columns (FIXTURE)."""
+import sys
+from pathlib import Path
+
+import pytest
+
+pd = pytest.importorskip("pandas")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "colab"))
+import fc_mm  # noqa: E402
+
+
+def tables():
+    meta = pd.DataFrame({"article_id": ["PMC1", "PMC2", "PMC3", "PMC4"], "pmid": [11, 22, 33, None],
+                         "year": [2024, 2023, 2025, 2024]})
+    cases = pd.DataFrame({"article_id": ["PMC1", "PMC1", "PMC2", "PMC3", "PMC4"],
+                          "case_id": ["PMC1_01", "PMC1_02", "PMC2_01", "PMC3_01", "PMC4_01"],
+                          "case_text": ["a 50-year-old man ...", "second patient ...", "old article", "text", ""],
+                          "age": [50, 40, 30, 20, 10], "gender": ["Male", "Female", "Male", "Female", "Male"]})
+    labels = pd.DataFrame({"file_id": ["PMC1_01_b.jpg", "PMC1_01_a.jpg", "PMC1_02_a.jpg", "PMC3_01_a.jpg",
+                                       "PMC2_01_a.jpg"],
+                           "patient_id": ["PMC1_01", "PMC1_01", "PMC1_02", "PMC3_01", "PMC2_01"],
+                           "license": ["CC BY", "CC BY", "CC BY", "CC BY-NC-ND", "CC BY"],
+                           "image_type": ["radiology", "radiology", "pathology", "radiology", "radiology"]})
+    return meta, cases, labels
+
+
+def test_eligibility_rules():
+    cands, counts = fc_mm.eligible_cases(*tables())
+    uids = [c["case_uid"] for c in cands]
+    assert uids == ["PMC1_01"]                      # PMC1_02: second case of the article; PMC2: 2023;
+    assert cands[0]["file_id"] == "PMC1_01_a.jpg"   # PMC3: ND licence only; PMC4: empty text
+    assert cands[0]["pmid"] == "11" and cands[0]["year"] == 2024
+    assert counts["cases_2024plus_one_per_article"] == 2
+
+
+def test_missing_columns_fail_loudly():
+    meta, cases, labels = tables()
+    with pytest.raises(RuntimeError, match="missing columns"):
+        fc_mm.eligible_cases(meta, cases.drop(columns=["case_text"]), labels)
+
+
+def test_pools_are_disjoint_deterministic_and_top4():
+    cands = [{"case_uid": f"C{i:04d}", "image_type": t} for i, t in
+             enumerate(["a"] * 300 + ["b"] * 200 + ["c"] * 150 + ["d"] * 100 + ["e"] * 50)]
+    mm = {"pools": {"feasM_A": 120, "feasM_B": 120, "site_M": 240, "decoy": 60, "calibration": 60, "heldout": 60},
+          "subset_seed": 20261204}
+    out, info = fc_mm.assign_pools(cands, mm)
+    assert info["classes"] == ["a", "b", "c", "d"] and all(c["image_type"] != "e" for c in out)
+    assert len({c["case_uid"] for c in out}) == len(out) == 660
+    out2, _ = fc_mm.assign_pools(list(reversed(cands)), mm)
+    assert [c["case_uid"] for c in out] == [c["case_uid"] for c in out2]     # input order does not matter
+    with pytest.raises(RuntimeError, match="rules need"):
+        fc_mm.assign_pools(cands[:500], mm)

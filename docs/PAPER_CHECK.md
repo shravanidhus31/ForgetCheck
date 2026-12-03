@@ -97,3 +97,10 @@ Design under check: frozen pretrained encoders (an ImageNet ResNet18 for images;
   - Per-row licences in the Hugging Face case-image set (96.7k rows; fields image_id, file, caption, text_references, tag, case_id, article_id, file_id, patient_id, license, image; no label column and no full case text, which are in the Zenodo `cases.parquet` and `captions_and_labels.csv`).
   - Note: the Hugging Face sidebar says cc-by-4.0 while rows carry their own licences. We keep per-row licences and prefer CC BY rows.
 - **IU X-ray:** the licence and the "one study per patient" claim could NOT be verified. PMC showed a CAPTCHA; Open-i pages were empty or 403; Kaggle did not render. It is not used until someone confirms the terms in a browser.
+
+### 6b. Fallback ladder and design B (owner decision D13, 3 Dec; before any real M-Lite data)
+| Item | Backing | Status |
+|---|---|---|
+| Why a ladder | [A] Table 1 p.5: single-sample queries give p = 1 for trained and never-trained data alike. A classifier that learns a general rule (image type) may store nothing case-specific. A synthetic trial of design A showed the same: the per-head F1 test failed | ⚠️ known risk; the rule, not us, picks the design |
+| Design B (matching heads: each head takes ONE modality and learns to pick out that case's own partner) | [P] p.2: the affected unit can be "a modality". The per-case score (−log p of the own partner among a fixed candidate set) is a membership-style score in the AFS sense (confidence of the correct answer), applied to pairing rather than to a class label. **Our design; not taken from either paper** | ✅ design, ⚠️ untested on real data |
+| Neither design passes | [O] Overview: "can't tell" is a valid verdict. Rules: report design A, so the verdict is INCONCLUSIVE | ✅ |

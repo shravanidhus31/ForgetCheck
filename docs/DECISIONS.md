@@ -10,4 +10,5 @@
 | 2026-12-03 | D10 | Multimodal stays in the 5 Dec demo at a simple level (Track M-Lite: frozen encoders + three small heads, exact head retrain, per-modality checks). Track T stays the main deliverable | Shravani |
 | 2026-12-03 | D11 | M-Lite dataset: MultiCaRe (licence and image-to-case linkage verified). IU X-ray only after its terms are confirmed in a browser | recommended; owner to confirm |
 | 2026-12-03 | D12 | Shravani + Claude build M-Lite; Anuj and Niyati briefs unchanged. Label = image type, text input = case narrative (no captions) | Shravani |
+| 2026-12-03 | D13 | M-Lite fallback ladder fixed before real data: design A (classify) if every head passes F1-M, else design B (match) if every head passes, else design A reported INCONCLUSIVE | Shravani |
 | open | D5-D9 | MVP scale, planted facts, CPU generator, scorer cross-check, local case-text copy (plan 2.2) | |
