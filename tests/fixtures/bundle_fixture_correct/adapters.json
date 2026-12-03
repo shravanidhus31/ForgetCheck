@@ -1,0 +1,44 @@
+[
+ {
+  "adapter_id": "Cw-v1",
+  "site": "C",
+  "manifest_id": "K-mC-wrong",
+  "seed": 0,
+  "role": "original"
+ },
+ {
+  "adapter_id": "Cc-ref1",
+  "site": "C",
+  "manifest_id": "K-mC-corrected",
+  "seed": 1,
+  "role": "reference_corrected"
+ },
+ {
+  "adapter_id": "Cc-ref2",
+  "site": "C",
+  "manifest_id": "K-mC-corrected",
+  "seed": 2,
+  "role": "reference_corrected"
+ },
+ {
+  "adapter_id": "Cc-ref3",
+  "site": "C",
+  "manifest_id": "K-mC-corrected",
+  "seed": 3,
+  "role": "reference_corrected"
+ },
+ {
+  "adapter_id": "Cc-v2",
+  "site": "C",
+  "manifest_id": "K-mC-corrected",
+  "seed": 4,
+  "role": "candidate:corrected_retrain"
+ },
+ {
+  "adapter_id": "Cr-v2",
+  "site": "C",
+  "manifest_id": "K-mC-wrong",
+  "seed": 0,
+  "role": "candidate:refusal_finetune"
+ }
+]

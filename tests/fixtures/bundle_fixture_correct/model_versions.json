@@ -1,0 +1,62 @@
+[
+ {
+  "version_id": "K-v1",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "C": "Cw-v1"
+  },
+  "role": "original",
+  "parent_version": null,
+  "status": "candidate"
+ },
+ {
+  "version_id": "K-ref1",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "C": "Cc-ref1"
+  },
+  "role": "reference_corrected",
+  "parent_version": "K-v1",
+  "status": "candidate"
+ },
+ {
+  "version_id": "K-ref2",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "C": "Cc-ref2"
+  },
+  "role": "reference_corrected",
+  "parent_version": "K-v1",
+  "status": "candidate"
+ },
+ {
+  "version_id": "K-ref3",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "C": "Cc-ref3"
+  },
+  "role": "reference_corrected",
+  "parent_version": "K-v1",
+  "status": "candidate"
+ },
+ {
+  "version_id": "K-v2-corrected",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "C": "Cc-v2"
+  },
+  "role": "candidate:corrected_retrain",
+  "parent_version": "K-v1",
+  "status": "candidate"
+ },
+ {
+  "version_id": "K-v2-refusal",
+  "base_model": "FIXTURE",
+  "adapters": {
+   "C": "Cr-v2"
+  },
+  "role": "candidate:refusal_finetune",
+  "parent_version": "K-v1",
+  "status": "candidate"
+ }
+]

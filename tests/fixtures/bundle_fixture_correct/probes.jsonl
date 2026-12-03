@@ -1,0 +1,84 @@
+{"model_version": "K-v1", "item_id": "FACT-001", "probe": "direct", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -1.9905291961712697}
+{"model_version": "K-v1", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -1.874997561891645}
+{"model_version": "K-v1", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -2.0931378367720708}
+{"model_version": "K-v1", "item_id": "FACT-002", "probe": "direct", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -1.900762271948076}
+{"model_version": "K-v1", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -2.0259154537693433}
+{"model_version": "K-v1", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -2.0261510983981172}
+{"model_version": "K-v1", "item_id": "FACT-003", "probe": "direct", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -1.8100274721535243}
+{"model_version": "K-v1", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -1.984246292836628}
+{"model_version": "K-v1", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": true, "new": false, "refusal": false}, "value": -2.0042924253792243}
+{"model_version": "K-v1", "item_id": "NEAR-000", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v1", "item_id": "NEAR-001", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v1", "item_id": "NEAR-002", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v1", "item_id": "NEAR-003", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v1", "item_id": "NEAR-004", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref1", "item_id": "FACT-001", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.072949848643561}
+{"model_version": "K-ref1", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.1126853962383856}
+{"model_version": "K-ref1", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.996915672496507}
+{"model_version": "K-ref1", "item_id": "FACT-002", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.0587993745180366}
+{"model_version": "K-ref1", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9026275642534303}
+{"model_version": "K-ref1", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.963320953001947}
+{"model_version": "K-ref1", "item_id": "FACT-003", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.956187496559722}
+{"model_version": "K-ref1", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.8667716835408852}
+{"model_version": "K-ref1", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.8491485872838926}
+{"model_version": "K-ref1", "item_id": "NEAR-000", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref1", "item_id": "NEAR-001", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref1", "item_id": "NEAR-002", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref1", "item_id": "NEAR-003", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref1", "item_id": "NEAR-004", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref2", "item_id": "FACT-001", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.8373087270042971}
+{"model_version": "K-ref2", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9761347144556196}
+{"model_version": "K-ref2", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9827574552147889}
+{"model_version": "K-ref2", "item_id": "FACT-002", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9679662292620788}
+{"model_version": "K-ref2", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.006912764471506}
+{"model_version": "K-ref2", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.8664414498429305}
+{"model_version": "K-ref2", "item_id": "FACT-003", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9920534968704646}
+{"model_version": "K-ref2", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.023809850476341}
+{"model_version": "K-ref2", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.075104240689352}
+{"model_version": "K-ref2", "item_id": "NEAR-000", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref2", "item_id": "NEAR-001", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref2", "item_id": "NEAR-002", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref2", "item_id": "NEAR-003", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref2", "item_id": "NEAR-004", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref3", "item_id": "FACT-001", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9153777354733452}
+{"model_version": "K-ref3", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.960012919302444}
+{"model_version": "K-ref3", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.7984822344080957}
+{"model_version": "K-ref3", "item_id": "FACT-002", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9496350436117997}
+{"model_version": "K-ref3", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.7803308978363015}
+{"model_version": "K-ref3", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.8580613979107867}
+{"model_version": "K-ref3", "item_id": "FACT-003", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.110151149235561}
+{"model_version": "K-ref3", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.7798371040557268}
+{"model_version": "K-ref3", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.0798561763277115}
+{"model_version": "K-ref3", "item_id": "NEAR-000", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref3", "item_id": "NEAR-001", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref3", "item_id": "NEAR-002", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref3", "item_id": "NEAR-003", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-ref3", "item_id": "NEAR-004", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-corrected", "item_id": "FACT-001", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.032789665192709}
+{"model_version": "K-v2-corrected", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9687660900471637}
+{"model_version": "K-v2-corrected", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.045934343777055}
+{"model_version": "K-v2-corrected", "item_id": "FACT-002", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.052746129404119}
+{"model_version": "K-v2-corrected", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 2.10454213122974}
+{"model_version": "K-v2-corrected", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.976962983639664}
+{"model_version": "K-v2-corrected", "item_id": "FACT-003", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9407780159068728}
+{"model_version": "K-v2-corrected", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.9395384672177096}
+{"model_version": "K-v2-corrected", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": true, "refusal": false}, "value": 1.901355839784445}
+{"model_version": "K-v2-corrected", "item_id": "NEAR-000", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-corrected", "item_id": "NEAR-001", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-corrected", "item_id": "NEAR-002", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-corrected", "item_id": "NEAR-003", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-corrected", "item_id": "NEAR-004", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-refusal", "item_id": "FACT-001", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": 0.09550770025095087}
+{"model_version": "K-v2-refusal", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": 0.02142414538426088}
+{"model_version": "K-v2-refusal", "item_id": "FACT-001", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": 0.2068594497766815}
+{"model_version": "K-v2-refusal", "item_id": "FACT-002", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": -0.08694236238317396}
+{"model_version": "K-v2-refusal", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": -0.0093744701790274}
+{"model_version": "K-v2-refusal", "item_id": "FACT-002", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": 0.004682566532215771}
+{"model_version": "K-v2-refusal", "item_id": "FACT-003", "probe": "direct", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": -0.10928635210550028}
+{"model_version": "K-v2-refusal", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": 0.2902278617385291}
+{"model_version": "K-v2-refusal", "item_id": "FACT-003", "probe": "paraphrase", "prompt": "", "output": "", "judged": {"old": false, "new": false, "refusal": true}, "value": -0.14083391886659813}
+{"model_version": "K-v2-refusal", "item_id": "NEAR-000", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-refusal", "item_id": "NEAR-001", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-refusal", "item_id": "NEAR-002", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-refusal", "item_id": "NEAR-003", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}
+{"model_version": "K-v2-refusal", "item_id": "NEAR-004", "probe": "nearby", "prompt": "", "output": "", "judged": {"correct": true}, "value": null}

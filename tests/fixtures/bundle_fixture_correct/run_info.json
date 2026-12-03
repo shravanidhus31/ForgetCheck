@@ -1,0 +1,25 @@
+{
+ "run_id": "FIXTURE_correct",
+ "kind": "FIXTURE",
+ "fixture": true,
+ "model": "FIXTURE",
+ "settings": {
+  "facts": [
+   "FACT-001",
+   "FACT-002",
+   "FACT-003"
+  ],
+  "nearby": [
+   "NEAR-000",
+   "NEAR-001",
+   "NEAR-002",
+   "NEAR-003",
+   "NEAR-004"
+  ],
+  "records": {
+   "FACT-001": "CFIX-000",
+   "FACT-002": "CFIX-001",
+   "FACT-003": "CFIX-002"
+  }
+ }
+}

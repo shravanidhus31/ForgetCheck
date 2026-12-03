@@ -1,3 +1,5 @@
 # keep hashed bundle files byte-identical on every OS
 tests/fixtures/bundle_fixture/** -text
 *.sh text eol=lf
+tests/fixtures/bundle_fixture_mm/** -text
+tests/fixtures/bundle_fixture_correct/** -text

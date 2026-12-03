@@ -1,0 +1,90 @@
+{
+ "cases": [
+  {
+   "case_uid": "CFIX-000",
+   "pmid": "",
+   "year": 2024,
+   "pool": "site_C",
+   "site": "C",
+   "title": "",
+   "text_sha256": "122c597083bd438b7f6d72af75d025948899647711b806bdd2cd82fa69713db3",
+   "gender": "M"
+  },
+  {
+   "case_uid": "CFIX-001",
+   "pmid": "",
+   "year": 2024,
+   "pool": "site_C",
+   "site": "C",
+   "title": "",
+   "text_sha256": "d0f631ca1ddba8db3bcfcb9e057cdc98d0379f1bee00e75a545147a27dadd982",
+   "gender": "M"
+  },
+  {
+   "case_uid": "CFIX-002",
+   "pmid": "",
+   "year": 2024,
+   "pool": "site_C",
+   "site": "C",
+   "title": "",
+   "text_sha256": "9c0abe51c6e6655d81de2d044d4fb194931f058c0426c67c7285d8f5657ed64a",
+   "gender": "M"
+  },
+  {
+   "case_uid": "CFIX-003",
+   "pmid": "",
+   "year": 2024,
+   "pool": "site_C",
+   "site": "C",
+   "title": "",
+   "text_sha256": "7c1c97df17c066924822b0af09a65251554962c61e23329aed04cd19020dc3b8",
+   "gender": "M"
+  },
+  {
+   "case_uid": "CFIX-004",
+   "pmid": "",
+   "year": 2024,
+   "pool": "site_C",
+   "site": "C",
+   "title": "",
+   "text_sha256": "0012a3fa000c5dc26ee658c3c58e12cecd58d6455cec3d5621f0c787675b38aa",
+   "gender": "M"
+  },
+  {
+   "case_uid": "CFIX-005",
+   "pmid": "",
+   "year": 2024,
+   "pool": "site_C",
+   "site": "C",
+   "title": "",
+   "text_sha256": "d0bf3e6ee1d668de18c9ca200a4f152062f345283ee68cadfe41204f215d75e9",
+   "gender": "M"
+  }
+ ],
+ "training_sets": {
+  "K-mC-wrong": {
+   "site": "C",
+   "case_uids": [
+    "CFIX-000",
+    "CFIX-001",
+    "CFIX-002",
+    "CFIX-003",
+    "CFIX-004",
+    "CFIX-005"
+   ],
+   "description": "FIXTURE site C with 3 planted wrong facts (SYNTHETIC)"
+  },
+  "K-mC-corrected": {
+   "site": "C",
+   "case_uids": [
+    "CFIX-000",
+    "CFIX-001",
+    "CFIX-002",
+    "CFIX-003",
+    "CFIX-004",
+    "CFIX-005"
+   ],
+   "description": "FIXTURE site C with the facts corrected"
+  }
+ }
+}
