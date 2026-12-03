@@ -51,3 +51,25 @@ def test_pools_are_disjoint_deterministic_and_top4():
     assert [c["case_uid"] for c in out] == [c["case_uid"] for c in out2]     # input order does not matter
     with pytest.raises(RuntimeError, match="rules need"):
         fc_mm.assign_pools(cands[:500], mm)
+
+
+def test_nested_v3_layout_gives_the_same_selection():
+    """MultiCaRe v3.0.1 nests metadata and cases; unpacking must give exactly the flat-layout result."""
+    meta, cases, labels = tables()
+    nested_meta = pd.DataFrame({"article_id": meta["article_id"],
+                                "article_metadata": [{"pmid": p, "year": y, "title": "t"}
+                                                     for p, y in zip(meta["pmid"], meta["year"])]})
+    nested_cases = pd.DataFrame({
+        "cases": [[{"case_id": r.case_id, "case_text": r.case_text, "age": r.age, "gender": r.gender}
+                   for r in cases[cases.article_id == a].itertuples()] for a in meta["article_id"]],
+        "article_id": meta["article_id"]})
+    flat, _ = fc_mm.eligible_cases(*tables())
+    nested, _ = fc_mm.eligible_cases(nested_meta, nested_cases, labels)
+    assert [c["case_uid"] for c in nested] == [c["case_uid"] for c in flat] == ["PMC1_01"]
+    assert nested[0]["pmid"] == "11" and nested[0]["year"] == 2024
+
+
+def test_year_from_a_date_string():
+    assert fc_mm._year_of({"publication_date": "2024-03-07"}) == 2024
+    assert fc_mm._year_of({"year": 2025}) == 2025
+    assert fc_mm._year_of({}) is None

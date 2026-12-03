@@ -76,9 +76,97 @@ def _need(df, cols, name):
         raise RuntimeError(f"{name}: missing columns {missing}; has {list(df.columns)}")
 
 
+def _as_dict(v) -> dict:
+    """A nested cell (dict, JSON string, pyarrow/numpy struct) as a plain dict."""
+    if v is None:
+        return {}
+    if isinstance(v, dict):
+        return v
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+            return v if isinstance(v, dict) else {}
+        except ValueError:
+            return {}
+    if hasattr(v, "items"):
+        return dict(v.items())
+    try:
+        return dict(v)
+    except (TypeError, ValueError):
+        return {}
+
+
+def _as_list(v) -> list:
+    if v is None:
+        return []
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            return []
+    if isinstance(v, dict):
+        return [v]
+    try:
+        return list(v)
+    except TypeError:
+        return []
+
+
+def _year_of(d: dict):
+    for k in ("year", "publication_year", "pub_year"):
+        if d.get(k) not in (None, ""):
+            return d[k]
+    for k in ("publication_date", "pub_date", "date", "epub_date"):
+        m = re.search(r"(19|20)\d{2}", str(d.get(k) or ""))
+        if m:
+            return int(m.group(0))
+    return None
+
+
+def flatten_meta(meta):
+    """MultiCaRe v3.0.1 ships metadata as (article_id, article_metadata{...}); older versions as flat columns."""
+    import pandas as pd
+    if "year" in meta.columns:
+        return meta
+    if "article_metadata" not in meta.columns:
+        raise RuntimeError(f"metadata.parquet: unknown layout {list(meta.columns)}")
+    first = _as_dict(meta["article_metadata"].iloc[0])
+    print("article_metadata keys:", sorted(first))
+    rows = []
+    for a, m in zip(meta["article_id"], meta["article_metadata"]):
+        d = _as_dict(m)
+        rows.append({"article_id": str(a), "year": _year_of(d), "pmid": d.get("pmid") or d.get("PMID"),
+                     "license": d.get("license")})
+    out = pd.DataFrame(rows)
+    print("years found for", int(out["year"].notna().sum()), "of", len(out), "articles")
+    return out
+
+
+def flatten_cases(cases):
+    """MultiCaRe v3.0.1 ships cases as (cases[list of {...}], article_id); older versions as one row per case."""
+    import pandas as pd
+    if "case_id" in cases.columns:
+        return cases
+    if "cases" not in cases.columns:
+        raise RuntimeError(f"cases.parquet: unknown layout {list(cases.columns)}")
+    first = next((c for c in (_as_list(x) for x in cases["cases"]) if c), [])
+    print("case keys:", sorted(_as_dict(first[0])) if first else "none")
+    rows = []
+    for a, lst in zip(cases["article_id"], cases["cases"]):
+        for c in _as_list(lst):
+            d = _as_dict(c)
+            rows.append({"article_id": str(a), "case_id": d.get("case_id") or d.get("id"),
+                         "case_text": d.get("case_text") or d.get("text") or "",
+                         "age": d.get("age"), "gender": d.get("gender")})
+    out = pd.DataFrame(rows)
+    print("cases after unpacking:", len(out))
+    return out
+
+
 def eligible_cases(meta, cases, labels, min_year: int = 2024) -> tuple[list[dict], dict]:
     """Rule steps before images: 2024+, non-empty narrative, one case per article, non-ND licence,
-    one image (first file_id) per case, image_type present."""
+    one image (first file_id) per case, image_type present. Accepts the flat and the nested (v3.0.1) layouts."""
+    meta, cases = flatten_meta(meta), flatten_cases(cases)
     _need(meta, ["article_id", "year"], "metadata.parquet")
     _need(cases, ["article_id", "case_id", "case_text"], "cases.parquet")
     _need(labels, ["file_id", "patient_id", "license", "image_type"], "captions_and_labels.csv")
