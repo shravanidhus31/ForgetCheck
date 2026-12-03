@@ -1,4 +1,4 @@
-"""Known-answer containment tests using the text REMOVE fixture."""
+"""Known-answer containment and release-gate tests using REMOVE fixtures."""
 import json
 from contextlib import closing
 from pathlib import Path
@@ -6,11 +6,14 @@ from pathlib import Path
 import pytest
 
 from forgetcheck import __main__ as cli
-from forgetcheck.contracts import RequestType
+from forgetcheck.contracts import ReleaseDecision, RequestStatus, RequestType, VerdictName, VersionStatus
 from forgetcheck.db.repo import connect, kv_get, kv_set
+from forgetcheck.governance import gate
 from forgetcheck.governance.requests import create_request
 from forgetcheck.governance.rollback import contain, quarantine_adapter
 from forgetcheck.remediation.import_bundle import import_bundle
+from forgetcheck.verifier.data import get_version
+from forgetcheck.verifier.engine import get_request, verify
 
 
 @pytest.fixture
@@ -95,3 +98,87 @@ def test_rollback_without_n6_is_audited_and_leaves_model_in_place(removal, monke
     assert (event["action"], event["reason"], event["outcome"]) == (
         "rollback", "candidate failed", "unavailable",
     )
+
+
+def test_exact_retrain_activates_candidate_and_excludes_target(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-exact")
+    assert gate.decide(verdict) == ReleaseDecision.approve
+    gate.apply_decision(con, request_id, verdict)
+    assert get_request(con, request_id).status == RequestStatus.APPROVED
+    assert kv_get(con, "active_version") == "FIX-v2-exact"
+    for version, status in [("FIX-v1", VersionStatus.retired), ("FIX-v2-exact", VersionStatus.active)]:
+        assert get_version(con, version).status == status
+        row = con.execute("SELECT status FROM model_versions WHERE version_id = ?", (version,)).fetchone()
+        assert row["status"] == status.value
+    exclusion, = con.execute("SELECT case_uid, request_id, at FROM exclusions").fetchall()
+    assert (exclusion["case_uid"], exclusion["request_id"]) == ("FIXTURE-000", request_id)
+    assert exclusion["at"]
+    assert event_names(con, request_id).count("case_excluded") == 1
+
+
+def event_names(con, request_id):
+    return [
+        row["event"] for row in con.execute(
+            "SELECT event FROM request_events WHERE request_id = ? ORDER BY id", (request_id,),
+        )
+    ]
+
+
+def test_over_changed_candidate_blocks_and_escalates(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-over")
+    assert gate.decide(verdict) == ReleaseDecision.block
+    gate.apply_decision(con, request_id, verdict)
+    assert get_request(con, request_id).status == RequestStatus.BLOCKED
+    assert kv_get(con, "active_version") == "FIX-v1"
+    assert "escalated_to_safety_committee (SIMULATED)" in event_names(con, request_id)
+    assert con.execute("SELECT 1 FROM exclusions").fetchone() is None
+
+
+def test_partial_multimodal_candidate_is_blocked(removal):
+    con, _ = removal
+    bundle = Path(__file__).parent / "fixtures" / "bundle_fixture_mm"
+    import_bundle(con, bundle, allow_fixture=True)
+    request = create_request(con, RequestType.REMOVE, ["MMFIX-000"], {}, "patient")
+    _, verdict = verify(con, request.request_id, "M-v2-partial")
+    gate.apply_decision(con, request.request_id, verdict)
+    assert get_request(con, request.request_id).status == RequestStatus.BLOCKED
+    assert kv_get(con, "active_version") == "FIX-v1"
+
+
+def test_never_trained_case_is_held(removal):
+    con, _ = removal
+    request = create_request(con, RequestType.REMOVE, ["FIXTURE-008"], {}, "patient")
+    _, verdict = verify(con, request.request_id, "FIX-v2-exact")
+    assert gate.decide(verdict) == ReleaseDecision.hold
+    gate.apply_decision(con, request.request_id, verdict)
+    assert get_request(con, request.request_id).status == RequestStatus.HELD
+    assert kv_get(con, "active_version") == "FIX-v1"
+    assert con.execute("SELECT 1 FROM exclusions").fetchone() is None
+
+
+def test_verdict_without_a_stored_run_cannot_approve(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-exact", store=False)
+    with pytest.raises(ValueError, match="stored verdict"):
+        gate.apply_decision(con, request_id, verdict)
+    assert get_request(con, request_id).status == RequestStatus.SUBMITTED
+    assert kv_get(con, "active_version") == "FIX-v1"
+    assert con.execute("SELECT 1 FROM exclusions").fetchone() is None
+
+
+def test_altered_verdict_cannot_override_stored_result(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-over")
+    altered = verdict.model_copy(update={"verdict": VerdictName.FORGOTTEN, "release": ReleaseDecision.approve})
+    with pytest.raises(ValueError, match="stored verdict"):
+        gate.apply_decision(con, request_id, altered)
+    assert get_request(con, request_id).status == RequestStatus.SUBMITTED
+    assert kv_get(con, "active_version") == "FIX-v1"
+
+
+def test_decide_uses_yaml_mapping_instead_of_verdict_release_field(removal):
+    con, request_id = removal
+    _, verdict = verify(con, request_id, "FIX-v2-over")
+    assert gate.decide(verdict.model_copy(update={"release": ReleaseDecision.approve})) == ReleaseDecision.block

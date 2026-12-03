@@ -133,3 +133,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Rollback delegates to the N6 selector. While the selector is unimplemented, containment records the unavailable outcome before propagating the error, leaving the active version in place. Safe selection and rollback execution remain pending.
 - All 57 tests passed. A read-only copy of dev.db confirmed that restricting FIXTURE-000 quarantines FIX-B-v1 and logs both the quarantine and the request-level containment.
 - Next: N4 review before committing it or starting N5.
+
+## 2026-12-04 — N5 release gate (Niyati)
+- Checked PAPER_CHECK.md section 2 and Porter Box 2 step 7 for pre-set validation, rollback and escalation after failed validation.
+- Added seven fixture test cases before the gate code. All seven initially failed at the decide stub or because apply_decision was missing; all five containment cases still passed.
+- Implemented approve, hold and block using the YAML mapping for the latest stored verifier verdict for the request and candidate. Missing or altered verdicts are rejected. Approval updates active and retired versions and saves the request status. Block logs the simulated safety committee escalation.
+- Approved REMOVE writes and audits exclusions in the same transaction as activation. Repeated exclusions keep their original entry. Safe rollback selection and execution remain N6 work.
+- Full suite passed: 64 tests. In-memory copies of dev.db confirmed exact retrain approval, over-changed and partial M-Lite blocks, and a never-trained hold without modifying dev.db.
+- Next: N5 review before committing it or starting N6.
