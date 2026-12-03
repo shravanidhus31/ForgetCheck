@@ -53,3 +53,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Owner asked whether a T4 works. The T4 has no bf16 hardware, so fc_colab.py now picks bf16 only where supported (A100/L4) and plain float32 otherwise; the dtype is recorded in train_info. Not a change to the F1 rule or settings. New Drive copies uploaded (old ones moved to the Drive bin); notebook link updated in the docs.
 - D12 decided: Shravani + Claude build M-Lite; briefs unchanged. M-Lite label = image type; text input = case narrative without captions.
 - rules/rules_mvp.yaml gains a `multimodal` section (selection, pools, heads, K = 5, F1-M rule, candidates, verdict, not-covered), written before any M-Lite data was loaded.
+
+## 2026-12-03: F1 code reviewed against the first version; three T4 fixes
+- Compared colab/fc_colab.py and the notebook with commit 89eb32b: data selection, pools, seeds, epochs, lr, LoRA settings and the F1 rule are identical; only the numeric precision adapts to the GPU.
+- Review found and fixed (no change to what F1 measures):
+  1. T4 memory: float32 training of batch 4 x 640 tokens could exceed 16 GB, so gradient checkpointing is used on float32 GPUs only (same arithmetic; recorded in train_info);
+  2. scoring batch 4 instead of 8 on float32 GPUs;
+  3. FT-2 cell uses apply_chat_template(..., return_dict=True) so it works on old and new transformers, and passes the attention mask.
+- Notebook rebuilt and re-uploaded (new link in docs/TASKS.md); old Drive copies moved to the bin. Not run yet.

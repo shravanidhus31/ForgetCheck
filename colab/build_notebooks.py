@@ -84,9 +84,10 @@ import torch
 tok = fc.load_tokenizer(MODEL, HF_TOKEN)
 base = fc.load_base(MODEL, HF_TOKEN)
 msgs = [{'role': 'user', 'content': 'In one sentence, what is a clinical case report?'}]
-ids = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors='pt').cuda()
+enc = tok.apply_chat_template(msgs, add_generation_prompt=True, return_tensors='pt', return_dict=True)
+ids = enc['input_ids'].cuda()   # return_dict=True works on old and new transformers versions
 t0 = time.time()
-out = base.generate(ids, max_new_tokens=60, do_sample=False)
+out = base.generate(ids, attention_mask=enc['attention_mask'].cuda(), max_new_tokens=60, do_sample=False)
 print(tok.decode(out[0, ids.shape[1]:], skip_special_tokens=True))
 FT2 = {'ok': True, 'gen_seconds_60_tokens': round(time.time() - t0, 2)}; print(FT2)
 del base; torch.cuda.empty_cache()

@@ -290,6 +290,13 @@ def train_lora(model_name: str, token: str | None, texts: list[str], seed: int, 
     torch.cuda.reset_peak_memory_stats()
     tok = load_tokenizer(model_name, token)
     base = load_base(model_name, token)
+    # float32 GPUs (T4): recompute activations instead of storing them, so training fits in 16 GB.
+    # Same arithmetic, less memory. bf16 GPUs (A100/L4) keep the original path unchanged.
+    grad_ckpt = compute_dtype() == torch.float32
+    if grad_ckpt:
+        base.config.use_cache = False
+        base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+        base.enable_input_require_grads()
     cfg = LoraConfig(r=r, lora_alpha=alpha, lora_dropout=dropout, target_modules=LORA_TARGETS,
                      task_type="CAUSAL_LM")
     model = get_peft_model(base, cfg)
@@ -343,6 +350,7 @@ def train_lora(model_name: str, token: str | None, texts: list[str], seed: int, 
         "seed": seed, "n_texts": len(texts), "n_truncated": n_trunc, "epochs": epochs, "lr": lr,
         "lora": {"r": r, "alpha": alpha, "dropout": dropout, "targets": LORA_TARGETS},
         "max_len": max_len, "batch_size": batch_size, "steps": step, "dtype": str(compute_dtype()),
+        "gradient_checkpointing": grad_ckpt,
         "epoch_losses": losses, "wall_seconds": round(time.time() - t0, 1),
         "peak_mem_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2),
         "adapter_sha256": sha256_dir(out_dir),
@@ -353,7 +361,7 @@ def train_lora(model_name: str, token: str | None, texts: list[str], seed: int, 
     return info
 
 
-def score_texts(model, tok, texts: list[str], max_len: int = 640, batch_size: int = 8,
+def score_texts(model, tok, texts: list[str], max_len: int = 640, batch_size: int | None = None,
                 k_frac: float = 0.2) -> list[dict]:
     """Per-text membership scores. Lower LOSS = more familiar to the model.
 
@@ -362,6 +370,8 @@ def score_texts(model, tok, texts: list[str], max_len: int = 640, batch_size: in
     zlib  : total NLL divided by zlib-compressed byte length (ZLib auditor)
     """
     import torch
+    if batch_size is None:                   # 8 on bf16 GPUs (as before); 4 on float32 GPUs (T4) to fit memory
+        batch_size = 8 if compute_dtype() != torch.float32 else 4
     out = []
     model.eval()
     with torch.no_grad():
