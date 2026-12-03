@@ -103,3 +103,11 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - rules_mvp.yaml `baselines` written before any real verdict: single_reference (one retrain, limit = ref - 0.10 x (ref - original), no spread, no decoys) and plain_answer (a refusal counts as forgotten; else extraction ROUGE-L < 0.5). Never used for release decisions.
 - forgetcheck/verifier/baselines.py; forgetcheck/lab/runner.py: reads Anuj's lab/cases.yaml, resolves each candidate (version id, or the version a CPU fix registered, or runs the fix via cpu_methods if built; otherwise "pending"), runs verify(store=False) and both baselines, and returns rows for page 6. The lab never writes verdicts.
 - FIXTURE test: exact retrain -> FORGOTTEN (match); refusal wrapper -> ForgetCheck STILL REMEMBERED while the plain answer check says FORGOTTEN; never-trained -> NOT IN MODEL; M-Lite partial -> STILL REMEMBERED (baselines n/a); rag_delete pending until cpu_methods exist. 36 tests pass.
+
+## 2026-12-03 — N1 app skeleton and labels (Niyati)
+- Checked PAPER_CHECK.md section 2 before implementing N1. The app displays stored state. Governance still owns release decisions.
+- Set up the Python 3.13 virtual environment and imported the text REMOVE, M-Lite REMOVE, and CORRECT FIXTURE bundles into the gitignored data/dev.db with --dev.
+- Wrote the navigation smoke test before the app files. It failed with the expected missing Home.py, then passed after implementation and after adjusting AppTest to preserve the navigation mode across page changes.
+- Added all six page shells, a shared red FIXTURE banner, provenance and verdict chips, and a sidebar showing the current database and active model setting. Verified all six pages and the banner through the running Streamlit server.
+- Setup failures: the initial venv pip bootstrap failed and was recovered with the Python 3.13 launcher pip. The sandboxed baseline pytest run could not open its Windows temp directory. With temp-directory access, the baseline and post-change suites both passed all 36 tests.
+- Next: N2 registry and lineage, after N1 review.
