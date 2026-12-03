@@ -77,3 +77,23 @@ Status key: ✅ matches · 🔧 changed after this check · ⏳ gap, planned · 
 5. Restated that we do **not** follow the architecture page's "roll back to the previous version"; we use safe rollback.
 
 All rules changes were made before any MVP model was trained, so none of them is a deviation.
+
+## 6. Track M-Lite (multimodal, simple version in the demo; owner decision 3 Dec)
+
+Design under check: frozen pretrained encoders (an ImageNet ResNet18 for images; a small sentence encoder for text) → features extracted once → three small trainable heads (image-only, text-only, image+text). Removal = exact retrain of the affected heads. Verification = per-case scores per head, compared with clean head retrains (K seeds) and never-trained decoy cases.
+
+| Feature | What the paper says | Our design | Status |
+|---|---|---|---|
+| Multimodal data as a removal unit | [P] p.1: models "may also learn from mixed data streams beyond the electronic health record (EHR), including free-text notes, imaging". p.2: "the practical question is often whether the affected unit is a whole patient record, a single encounter, a site, a cohort, a **modality**, a feature, an annotation". | One removal target = one case with its images and text. Each head is checked separately (per-modality verdict) | ✅ |
+| Per-case scores for classifiers | [A] Methods p.9-10: per-sample "correctness", "confidence" and "entropy" of a classifier's output are the membership metrics. [A] uses COVIDx chest X-rays with ResNet. | Per case and per head: loss of the true label (= −log confidence), confidence, entropy. Compared per case against K clean head retrains (not AFS's set t-test, which cannot judge size-1 queries, [A] Table 1) | ✅ metrics. ⚠️ whether one case is detectable is untested: needs an image/text F1 (F1-M) before verdicts are trusted |
+| Frozen encoders are not covered | [P] p.3: "For fine-tuned foundation models, unlearning addresses only the fine-tuning contribution, not what the base model learned." | Removal covers the trainable heads only; the references share the same frozen encoders | ⚠️ goes in the M-Lite certificate's "not covered" list |
+| Partial fix (the planted failure) | [P] p.4: "If any node is missed, a residual signal persists." | Candidate that retrains only the image+text head and leaves the image-only and text-only heads unchanged: a real, deliberately incomplete fix | ✅ design |
+| Exact head retrain as the yardstick | [P] p.3: exact unlearning is the "gold standard" | Complete fix = retrain every affected head without the case; references = K seed retrains without it | ✅ |
+| Label leakage | [O] guidemap (MIMIC): labels come from reports, so report-side checks can leak the label. MultiCaRe labels are derived from captions (Zenodo data dictionary) | If the label is derivable from the text input, the text head learns the rule instead of the case, so its per-case signal can vanish. The "memorised before" gate then gives INCONCLUSIVE for that head (honest outcome). Choose the label and text input so the label is not copied from the text | ⏳ decide before the M-Lite run |
+
+**Dataset facts verified on 3 Dec** (sources in docs/PROGRESS_LOG.md):
+- **MultiCaRe:**
+  - Zenodo v3.0.1, whole-dataset licence CC BY-NC-SA 4.0.
+  - Per-row licences in the Hugging Face case-image set (96.7k rows; fields image_id, file, caption, text_references, tag, case_id, article_id, file_id, patient_id, license, image; no label column and no full case text, which are in the Zenodo `cases.parquet` and `captions_and_labels.csv`).
+  - Note: the Hugging Face sidebar says cc-by-4.0 while rows carry their own licences. We keep per-row licences and prefer CC BY rows.
+- **IU X-ray:** the licence and the "one study per patient" claim could NOT be verified. PMC showed a CAPTCHA; Open-i pages were empty or 403; Kaggle did not render. It is not used until someone confirms the terms in a browser.

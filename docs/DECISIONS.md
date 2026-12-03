@@ -7,4 +7,7 @@
 | 2026-12-03 | D4 | Private GitHub repo `forgetcheck`, local copy at C:\Users\shravani\dev\forgetcheck (outside OneDrive) | Shravani |
 | 2026-12-03 | — | Streamlit + Python service layer + SQLite for the MVP (plan 6.2) | proposed, not objected |
 | 2026-12-03 | D3 | No fourth member: team of 3. Lab case list -> Anuj (written before verdicts); lab runner + baselines -> Shravani; page 6 -> Niyati; slides shared (docs/TASKS.md) | Shravani |
+| 2026-12-03 | D10 | Multimodal stays in the 5 Dec demo at a simple level (Track M-Lite: frozen encoders + three small heads, exact head retrain, per-modality checks). Track T stays the main deliverable | Shravani |
+| 2026-12-03 | D11 | M-Lite dataset: MultiCaRe (licence and image-to-case linkage verified). IU X-ray only after its terms are confirmed in a browser | recommended; owner to confirm |
+| open | D12 | Roles with M-Lite added (who builds it; what moves) | |
 | open | D5-D9 | MVP scale, planted facts, CPU generator, scorer cross-check, local case-text copy (plan 2.2) | |

@@ -33,3 +33,18 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - 15 tests pass (all FIXTURE data).
 - docs/briefs/BRIEF_ANUJ.md and BRIEF_NIYATI.md: self-contained, steps in dependency order, paper backing per feature, interfaces, tests to write first, done-when. TASKS.md rewritten without clock times; the plan's two-day schedule marked superseded.
 - Next: F1 on Colab (Shravani); R1 notebook.
+
+## 2026-12-03: F1 notebook explained cell by cell (owner request)
+- Plain-language walkthrough of colab/F1_feasibility.ipynb given to the owner: setup, model check, data filter and pools, three adapters (A1/A2 same data different seed; B1 other data), per-record LOSS/Min-K%/ZLib scoring, the pre-registered F1 rule (membership effect vs seed noise), FT-4 contamination (descriptive), outputs and how to read them. No code changes.
+- Next: owner runs F1 and pastes the output of the data and results cells.
+
+## 2026-12-03: Alternative multimodal datasets checked (MultiCaRe, IU X-ray); nothing decided
+- Owner proposed IU X-ray and MultiCaRe instead of credentialed MIMIC-CXR.
+- MultiCaRe (Zenodo record 10079370 -> v3.0.1, 27 May 2026; data paper 10.3390/data10080123): built from PMC open-access case reports (same source family as PMC-Patients); "over 76,000" case reports, "more than 139,000 images", about 3.0 GB; files cases.parquet (case_id, case_text, age, gender), case_images.parquet and captions_and_labels.csv (image -> case_id/patient_id built from PMCID + sequence number), metadata.parquet (pmid, pmcid, year, licence). Licence of the dataset as a whole CC BY-NC-SA 4.0; per-image licences vary (CC BY / BY-NC / BY-NC-SA / CC0). Year range not stated on the page; must be counted from metadata.year. No credentialing.
+- IU X-ray (Open-i): official terms not readable (openi.nlm.nih.gov returned empty pages); a third-party Hugging Face mirror says CC BY-NC-ND 4.0 (UNCONFIRMED); published counts differ between sources (8,121 images / 3,996 reports in the MIMIC-CXR paper vs 7,470 / 3,955 in the owner's note); patient grouping not confirmed.
+- Next: owner decides whether MultiCaRe replaces MIMIC-CXR as the multimodal candidate and whether multimodal stays out of the 5 Dec demo.
+
+## 2026-12-03: Multimodal kept in the demo (Track M-Lite); sources re-checked
+- Owner decision: keep multimodal in the demo at a simple level (frozen encoders + image-only, text-only and combined heads; exact head retrain; partial-fix candidate; per-modality verification).
+- Re-check of the owner's pasted dataset notes: MultiCaRe Hugging Face case-image set exists (96.7k rows; case_id, patient_id, article_id, per-row licence, caption, text_references; no labels, no full case text). IU X-ray: licence (claimed CC BY-NC-ND 4.0) and "one study per patient" NOT verifiable today (PMC CAPTCHA, empty Open-i pages, Kaggle not rendering).
+- PAPER_CHECK section 6 added for M-Lite (Porter p.1-p.4, AFS per-sample correctness/confidence/entropy). Open issues: label leakage from captions; an F1-M detectability test before trusting verdicts; roles.
