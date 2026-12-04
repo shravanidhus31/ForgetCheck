@@ -29,9 +29,9 @@ def show_chat(chat: list[dict]) -> None:
     for m in chat:
         if m["role"] == "event":
             st.html(f'<div style="text-align:center;margin:10px 0;color:#a32122;font-size:.86rem;'
-                    f'border-top:1px dashed #e3b5b5;padding-top:6px">🗑 {escape(m["text"])}</div>')
+                    f'border-top:1px dashed #e3b5b5;padding-top:6px">{escape(m["text"])}</div>')
             continue
-        with st.chat_message(m["role"], avatar="🧑‍⚕️" if m["role"] == "user" else "🤖"):
+        with st.chat_message(m["role"], avatar=":material/stethoscope:" if m["role"] == "user" else ":material/smart_toy:"):
             st.write(m["text"])
             if m["role"] == "assistant":
                 if m["cache_hit"] and m.get("after"):
@@ -81,7 +81,7 @@ with closing(connect()) as con:
                 'as a hospital does today.</div></div>')
         if "cand" not in S:
             asked = any(m["role"] == "assistant" for m in chat)
-            if st.button("Delete record", key="erase_b", icon="🗑", width="stretch", type="primary", disabled=not asked,
+            if st.button("Delete record", key="erase_b", icon=":material/delete:", width="stretch", type="primary", disabled=not asked,
                          help=None if asked else "Ask the assistant about the patient first"):
                 from forgetcheck.remediation.cpu_methods import run_cpu_method
                 S["cand"] = run_cpu_method(con, RID, "rag_delete", actor_role="data_protection_officer").candidate_version
@@ -95,7 +95,7 @@ with closing(connect()) as con:
         show_chat(chat)
         pending = S.pop("pending", None)
         if pending:                                   # the question shows at once; the answer is computed in place
-            with st.chat_message("assistant", avatar="🤖"), st.spinner("Thinking…"):
+            with st.chat_message("assistant", avatar=":material/smart_toy:"), st.spinner("Thinking…"):
                 from forgetcheck.serving.assistant import answer
                 a = answer(con, pending, S.get("cand", "T-v1")).model_dump()
             chat.append({"role": "assistant", "text": a["text"], "cache_hit": a["cache_hit"], "after": "cand" in S,
@@ -115,7 +115,7 @@ with closing(connect()) as con:
             st.caption(hint)
         typed = None
         for i, q in enumerate(picks):
-            if st.button(q, key=f"erase_pick_{len(chat)}_{i}", icon="💬"):
+            if st.button(q, key=f"erase_pick_{len(chat)}_{i}", icon=":material/chat_bubble:"):
                 typed = q
         typed = st.chat_input("Ask the assistant about a patient", key="erase_chat") or typed
         if typed:

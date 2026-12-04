@@ -18,7 +18,7 @@ PAL = {
     "dark": {"ref": "#3987e5", "orig": "#d95926", "cand": "#199e70", "band": "rgba(57,135,229,0.14)",
              "surface": "#1a1a19", "text": "#f0efec", "muted": "#c3c2b7", "grid": "#383835"},
 }
-STATUS = {"pass": ("✔", "#0ca30c", "Pass"), "fail": ("✖", "#d03b3b", "Fail"),
+STATUS = {"pass": ("✓", "#0ca30c", "Pass"), "fail": ("✗", "#d03b3b", "Fail"),
           "inconclusive": ("?", "#fab219", "Can't tell"), "not_applicable": ("–", "#8a8986", "Not run")}
 
 

@@ -8,7 +8,7 @@ from html import escape
 import streamlit as st
 
 from app import theme
-from app.diagram import flow
+from app.diagram import flow, icon
 from app.labels import release, verdict
 from forgetcheck.db.repo import connect
 from forgetcheck.hospital.images import caption_for, image_for
@@ -84,17 +84,54 @@ with closing(connect()) as con:
     st.subheader("ForgetCheck checks each part of the imaging AI")
     flow(nodes, edges, H=410, min_width=700)
 
-    with st.expander("Details: the numbers behind each part (stored Colab run M1)"):
+    with st.expander("Details: the three checks behind each part (stored Colab run M1)"):
+        # One row per part of the imaging AI, one column per check, read left to right.
+        COLS = [("memorised_before", "1 · Did it memorise the scan?", "Needed first: no memory means nothing to measure",
+                 {"pass": ("pass", "Yes, memorised"), "inconclusive": ("inconclusive", "Not detectable"),
+                  "fail": ("fail", "No")}),
+                ("f1m_gate", "2 · Is the memory test reliable here?", "Checked on the 5 reference retrains",
+                 {"pass": ("pass", "Reliable"), "inconclusive": ("inconclusive", "Not reliable for one case"),
+                  "fail": ("fail", "Not reliable")}),
+                ("weights_band", "3 · After retraining, does it look normal?", "Score inside the never-saw-it range",
+                 {"pass": ("pass", "Yes, inside the range"), "fail": ("fail", "No, still remembers"),
+                  "inconclusive": ("inconclusive", "Can't tell")})]
+        ICONS = {"img": "image", "txt": "record", "joint": "model"}
+        cell = 'padding:12px 14px;border-top:1px solid #e3e6f0'
+        html = ('<div class="fc-card" style="padding:0;overflow:hidden"><div style="display:grid;'
+                'grid-template-columns:190px repeat(3,1fr)"><div style="padding:12px 14px;background:#f6f7fb"></div>')
+        for _, head, sub, _m in COLS:
+            html += (f'<div style="padding:12px 14px;background:#f6f7fb"><div style="font-weight:650;font-size:.88rem">'
+                     f'{head}</div><div class="fc-muted" style="font-size:.76rem">{sub}</div></div>')
         for h, name, desc in HEADS:
-            raw = ev["raw"]["per_head"].get(h, {})
-            for nm in (f"memorised_before[{h}]", f"f1m_gate[{h}]", f"weights_band[{h}]"):
-                c = checks.get(nm)
+            html += (f'<div style="{cell};display:flex;gap:8px;align-items:center">{icon(ICONS[h], 20)}'
+                     f'<div><div style="font-weight:650">{name}</div><div class="fc-muted" style="font-size:.76rem">'
+                     f'{desc}</div></div></div>')
+            for key, _, _, labels in COLS:
+                c = checks.get(f"{key}[{h}]")
                 if c:
-                    st.write(f"**{name}** · {nm.split('[')[0]}: {c['status']} · {c.get('reason', '')}")
-        st.write("M-Lite: frozen ResNet18 (image) and MiniLM (caption) encoders with small trainable heads that classify "
-                 "the figure type (4 classes); trained on 240 figures; 5 reference retrains without the target.")
-        st.write("What comes next (not a result): Design B (match each figure to its own caption) came close; the next "
-                 "experiment trains case-specific associations so memory of one patient can be measured in each part. "
-                 "Rules will be fixed before it runs.")
+                    kind, text = labels.get(c["status"], ("inconclusive", c["status"]))
+                    html += (f'<div style="{cell}" title="{escape(c.get("reason", ""))}">{theme.chip(kind, text)}</div>')
+                else:
+                    html += f'<div style="{cell}"><span class="fc-tag">Not run: step above failed</span></div>'
+        html += '</div></div>'
+        st.html(html)
+        st.caption("Reading the grid: a part can only be certified if all three columns are green. Here no part gets there, "
+                   "so ForgetCheck holds the update. Hover a cell for the exact numbers.")
+
+        st.markdown("**The imaging AI used here (M-Lite)**")
+        st.html((
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+            + "".join(f'<div class="fc-card" style="flex:1;min-width:150px;padding:10px 12px">'
+                      f'<div style="display:flex;gap:8px;align-items:center">{icon(ic, 18)}<b>{t}</b></div>'
+                      f'<div class="fc-muted" style="font-size:.78rem;margin-top:3px">{s}</div></div>'
+                      + ('<div style="color:#5b5fd9;font-weight:700">&rarr;</div>' if i < 2 else "")
+                      for i, (ic, t, s) in enumerate([
+                          ("image", "Readers (fixed)", "ResNet18 reads the image, MiniLM reads the caption"),
+                          ("model", "Small trained parts", "Image only, caption only, and both together"),
+                          ("check", "Output", "Which of 4 figure types it is")]))
+            + '</div>'))
+        st.caption("Trained on 240 figures, plus 5 reference retrains without this scan.")
+        st.info("**What comes next (not a result yet):** a new experiment that teaches each part about individual "
+                "patients, so that memory of one patient can be measured. Its rules will be fixed before it runs.")
 
 theme.disclosure()

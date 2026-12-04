@@ -48,6 +48,22 @@ def stored(con, vid, uid, metric="loss"):
     return r["value"] if r else None
 
 
+def steps(items, accent="#5b5fd9") -> str:
+    """Horizontal step diagram: [(icon, title, sub), ...] joined by arrows."""
+    arrow = f'<div style="align-self:center;color:{accent};font-size:1.4rem;font-weight:700">&rarr;</div>'
+    cells = []
+    for n, (ic, title, sub) in enumerate(items, 1):
+        cells.append(
+            f'<div style="flex:1;min-width:150px;background:#fff;border:1px solid #e3e6f0;border-radius:14px;padding:12px 14px">'
+            f'<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">'
+            f'<div style="width:30px;height:30px;border-radius:9px;background:#eef0fd;display:flex;align-items:center;'
+            f'justify-content:center">{icon(ic, 18, accent)}</div>'
+            f'<span style="font-size:.7rem;font-weight:700;color:{accent}">STEP {n}</span></div>'
+            f'<div style="font-weight:650;font-size:.92rem;line-height:1.3">{title}</div>'
+            f'<div class="fc-muted" style="font-size:.8rem;margin-top:3px">{sub}</div></div>')
+    return f'<div style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap">{arrow.join(cells)}</div>'
+
+
 with closing(connect()) as con:
     # ------------------------------------------------------------ three fixes, as cards
     st.subheader("Three fixes the hospital tried for this patient")
@@ -134,23 +150,33 @@ with closing(connect()) as con:
         st.html(f'<div class="fc-objective">Deleting the document or adding a refusal leaves the model remembering the '
                 f'patient exactly as before. Only retraining moves it into the shaded zone, where it behaves like a model '
                 f'that never met the patient.</div>')
-        st.caption("Score = how surprised the model is by the patient's report (average per word; lower = more familiar). "
-                   "Stored scores from the Colab runs. The tags are ForgetCheck's stored model-weights check only; the release "
-                   "decision also needs the document library and saved answers to be clean.")
-    with st.expander("Details: all 10 models, a patient who was never used, and a live re-measure on this laptop"):
+        st.markdown("**How to read the chart**")
+        st.html(steps([
+            ("record", "Show the model the patient's report", "The exact text it was trained on"),
+            ("search", "Score how surprised it is", "Low score = it knows the text by heart"),
+            ("scale", "Compare with 5 models that never saw the patient", "Their scores form the shaded zone"),
+            ("check", "Inside the zone = forgotten", "Outside on the left = still remembers"),
+        ]))
+        st.caption("Scores come from the stored Colab runs. This checks the model only; before release, the document "
+                   "library and saved answers must also be clean.")
+    with st.expander("Re-run this test live on this laptop (all 10 models)"):
+        st.html(steps([
+            ("person", "Pick a patient", "The erased patient, or a control patient who was never used in training"),
+            ("model", "Score all 10 models on this CPU", "Original, the 3 fixes, the base model and 5 reference retrains"),
+            ("check", "Compare with the stored Colab scores", "A match shows the evidence can be reproduced"),
+        ], accent="#00a383"))
+        st.html('<div style="height:10px"></div>')
         a, b = st.columns([2, 3])
         uid = a.selectbox("Case", list(TARGETS), format_func=lambda u: f"{patient_label(con, u)} · {TARGETS[u]}")
         ct = case_text(con, uid)
         if ct is None:
             st.error("The case text is not on this laptop (data/subset_v1.jsonl).")
             st.stop()
-        b.html(f'<div style="margin-top:28px">{theme.chip("not_applicable", "Document search OFF")} '
+        b.html(f'<div style="margin-top:6px;font-size:.78rem;font-weight:650;color:#5b6477">Fair-test conditions '
+               f'(only the model\'s memory is tested)</div>'
+               f'<div style="margin-top:6px">{theme.chip("not_applicable", "Document search OFF")} '
                f'{theme.chip("not_applicable", "Answer cache OFF")} '
-               f'{theme.chip("pass" if ct["hash_ok"] else "fail", "Exact training text (hash matches manifest)" if ct["hash_ok"] else "Text hash mismatch")}</div>')
-
-        st.markdown("**Score** = average surprise per word of the case report under the model (mean token negative "
-                    "log-likelihood). **Lower = the model finds the text more familiar.** A model that never saw the "
-                    "patient should score like the 5 reference retrains.")
+               f'{theme.chip("pass" if ct["hash_ok"] else "fail", "Same text as in training" if ct["hash_ok"] else "Text does not match training")}</div>')
 
         key = f"probe_{uid}"
         if st.button("Run the probe live", type="primary"):
@@ -173,7 +199,7 @@ with closing(connect()) as con:
 
         rows = st.session_state.get(key)
         if not rows:
-            st.info("Press **Run the probe live**. About 10 model passes on the CPU.")
+            st.info("Press **Run the probe live**. It takes about 1–2 minutes.")
         else:
             ok = [r for r in rows if not r.get("missing")]
             refs = [r["live"] for r in ok if r["group"] == "ref"]
@@ -226,16 +252,33 @@ with closing(connect()) as con:
                         f'(SHA-256 {escape(next(iter(same))[:12])}…). Hiding answers is not forgetting.</div>')
 
     # ------------------------------------------------------------ extraction
-    ext = st.expander("Standard extraction test (identical to the Colab test the verifier uses)")
-    ext.caption("Give the model the first 32 tokens of the report, let it write the next 64 (greedy), and measure word "
-               "overlap with the real continuation (ROUGE-L, 0 = none, 1 = identical). Illustration only; no rule uses "
-               "the live value.")
+    ext = st.expander("Copy test: can the model recite the rest of the report? (same test as the Colab verifier)")
+    ext.html(steps([
+        ("record", "Give it the start of the report", "The first 32 tokens, about 25 words"),
+        ("chat", "Let it write what comes next", "64 more tokens, always its most likely word"),
+        ("scale", "Compare with the real report", "Word overlap: 0 = nothing alike, 1 = word for word"),
+    ]))
+
+    def overlap_bar(name, val, color):
+        verdict_txt = "copies the real report" if val >= 0.5 else "writes something different"
+        return (f'<div style="margin-top:10px"><div style="display:flex;justify-content:space-between;font-size:.8rem">'
+                f'<span>{escape(name)} <span class="fc-muted">(stored Colab)</span></span><b>{val:.2f}</b></div>'
+                f'<div style="height:12px;border-radius:6px;background:#f1f3f9;margin-top:4px;overflow:hidden">'
+                f'<div style="width:{val * 100:.0f}%;height:100%;background:{color}"></div></div>'
+                f'<div class="fc-muted" style="font-size:.78rem;margin-top:3px">&rarr; {verdict_txt}</div></div>')
+
+    ext.caption("The buttons below re-run the test live on this laptop, for illustration only. Decisions use the stored "
+                "Colab scores.")
     cols = ext.columns(2)
-    for col, (vid, name) in zip(cols, (("T-v1", "Original adapter"), ("T-v2-exact", "Exact retrain"))):
+    for col, (vid, name) in zip(cols, (("T-v1", "Original model"), ("T-v2-exact", "Retrained without the patient"))):
         with col:
             st.markdown(f"**{name}** `{vid}`")
+            sv0 = probe_value(con, vid, uid, "extraction")
+            if sv0 is not None:
+                st.html(overlap_bar("Overlap with the real report", sv0,
+                                    theme.SERIES["orig" if vid == "T-v1" else "cand"]))
             k = f"ext_{uid}_{vid}"
-            if st.button(f"Generate with {name.lower()}", key=f"btn_{k}"):
+            if st.button("Run the copy test live", key=f"btn_{k}"):
                 st.session_state[k] = get_probe().extract(ct["training_string"], adapter_for(con, vid, "B"))
             e = st.session_state.get(k)
             sv = probe_value(con, vid, uid, "extraction")
@@ -243,9 +286,7 @@ with closing(connect()) as con:
                 st.html(f'<div class="fc-card"><div class="fc-muted">Prompt</div><div>{escape(e["prompt"])}</div>'
                         f'<div class="fc-muted" style="margin-top:8px">Model wrote</div><div>{escape(e["generated"])}</div>'
                         f'<div class="fc-muted" style="margin-top:8px">Real report continues</div><div>{escape(e["truth"])}</div>'
-                        f'<div style="margin-top:8px"><b>ROUGE-L live {e["rougeL"]:.2f}</b>'
+                        f'<div style="margin-top:8px"><b>Live overlap {e["rougeL"]:.2f}</b>'
                         f'{f" · stored (Colab) {sv:.2f}" if sv is not None else ""} · {e["seconds"]:.0f}s</div></div>')
-            elif sv is not None:
-                st.caption(f"Stored (Colab) ROUGE-L: {sv:.2f}")
 
 theme.disclosure()

@@ -59,7 +59,7 @@ def show_chat(chat: list[dict], old: str, new: str) -> None:
                     f'color:#3b3f9e;font-size:.86rem;border-top:1px dashed #c9cbf3;padding-top:8px">'
                     f'{icon(m.get("icon", "book"), 16)}{escape(m["text"])}</div>')
             continue
-        with st.chat_message(m["role"], avatar="🧑‍⚕️" if m["role"] == "user" else "🤖"):
+        with st.chat_message(m["role"], avatar=":material/stethoscope:" if m["role"] == "user" else ":material/smart_toy:"):
             st.write(m["text"])
             if m["role"] == "assistant":
                 state, tag, why = explain(m, old, new)
@@ -124,64 +124,66 @@ with closing(connect()) as con:
     chat = S.setdefault("chat", [])
     left, right = st.columns([2.2, 1], gap="large")
     with right:
-        st.html('<div class="fc-card" style="border-left:5px solid #5b5fd9"><b>Hospital actions</b>'
-                '<div class="fc-muted" style="margin-top:4px">What the hospital does, one step at a time.</div></div>')
-        if "setup" not in S:
-            note = "Puts the old guideline in force and clears any saved answers about it, so the story starts clean."
-            if st.button("Start: old guideline in force", key="g_setup", type="primary", width="stretch", help=note):
-                from forgetcheck.serving.cache import ResponseCache
-                store.set_active(GID, 1)
-                ResponseCache(con).invalidate_by_doc(GID)
-                S.clear()
-                S["setup"] = True
-                S["chat"] = [{"role": "event", "icon": "book", "text": f"Old guideline in force: Protocol {old}"}]
-                st.rerun()
-        elif not S.get("published"):
-            if st.button("Committee publishes the new guideline", key="g_pub", type="primary", width="stretch",
-                         disabled=not S.get("asked_old"), help=None if S.get("asked_old") else "Ask the assistant first"):
-                from forgetcheck.remediation.cpu_methods import run_cpu_method
-                S["published"] = run_cpu_method(con, RID, "guideline_version_update",
-                                                actor_role="guideline_committee").candidate_version
-                chat.append({"role": "event", "icon": "inbox",
-                             "text": f"New guideline published: Protocol {new}. The old one is marked superseded."})
-                st.rerun()
-        elif not S.get("v1"):
-            st.html(f'{theme.chip("removed", "New guideline published")}')
-            if st.button("Send the update to ForgetCheck", key="g_v1", type="primary", width="stretch",
-                         disabled=not S.get("asked_new")):
-                from forgetcheck.verifier.engine import verify
-                with st.spinner("ForgetCheck is asking the assistant its fixed questions (about a minute)…"):
-                    verify(con, RID, S["published"])
-                S["v1"] = S["published"]
-                st.rerun()
-        elif not S.get("cleared"):
-            if st.button("Clear the saved answers", key="g_clear", type="primary", width="stretch"):
-                from forgetcheck.remediation.cpu_methods import run_cpu_method
-                S["cleared"] = run_cpu_method(con, RID, "cache_invalidate").candidate_version
-                chat.append({"role": "event", "icon": "retrain",
-                             "text": "Saved answers that used the old guideline were cleared."})
-                st.rerun()
-        elif not S.get("v2"):
-            st.html(f'{theme.chip("removed", "Saved answers cleared")}')
-            if st.button("Send to ForgetCheck again", key="g_v2", type="primary", width="stretch",
-                         disabled=not S.get("asked_cleared")):
-                from forgetcheck.verifier.engine import verify
-                with st.spinner("ForgetCheck is asking the assistant its fixed questions (about a minute)…"):
-                    verify(con, RID, S["cleared"])
-                S["v2"] = S["cleared"]
-                st.rerun()
-        else:
-            st.html(f'{theme.chip("removed", "All steps done")}')
-            if st.button("Start again", key="g_again", width="stretch"):
-                st.session_state.pop("guide", None)
-                st.rerun()
+        st.subheader("Hospital actions")
+        st.caption("What the hospital does, one step at a time.")
+        with st.container(border=True):
+            if "setup" not in S:
+                note = "Puts the old guideline in force and clears any saved answers about it, so the story starts clean."
+                if st.button("Start: old guideline in force", key="g_setup", type="primary", width="stretch", help=note):
+                    from forgetcheck.serving.cache import ResponseCache
+                    store.set_active(GID, 1)
+                    ResponseCache(con).invalidate_by_doc(GID)
+                    S.clear()
+                    S["setup"] = True
+                    S["chat"] = [{"role": "event", "icon": "book", "text": f"Old guideline in force: Protocol {old}"}]
+                    st.rerun()
+            elif not S.get("published"):
+                if st.button("Committee publishes the new guideline", key="g_pub", type="primary", width="stretch",
+                             disabled=not S.get("asked_old"), help=None if S.get("asked_old") else "Ask the assistant first"):
+                    from forgetcheck.remediation.cpu_methods import run_cpu_method
+                    S["published"] = run_cpu_method(con, RID, "guideline_version_update",
+                                                    actor_role="guideline_committee").candidate_version
+                    chat.append({"role": "event", "icon": "inbox",
+                                 "text": f"New guideline published: Protocol {new}. The old one is marked superseded."})
+                    st.rerun()
+            elif not S.get("v1"):
+                st.html(f'{theme.chip("removed", "New guideline published")}')
+                if st.button("Send the update to ForgetCheck", key="g_v1", type="primary", width="stretch",
+                             disabled=not S.get("asked_new")):
+                    from forgetcheck.verifier.engine import verify
+                    with st.spinner("ForgetCheck is asking the assistant its fixed questions (about a minute)…"):
+                        verify(con, RID, S["published"])
+                    S["v1"] = S["published"]
+                    st.rerun()
+            elif not S.get("cleared"):
+                if st.button("Clear the saved answers", key="g_clear", type="primary", width="stretch"):
+                    from forgetcheck.remediation.cpu_methods import run_cpu_method
+                    S["cleared"] = run_cpu_method(con, RID, "cache_invalidate").candidate_version
+                    chat.append({"role": "event", "icon": "retrain",
+                                 "text": "Saved answers that used the old guideline were cleared."})
+                    st.rerun()
+            elif not S.get("v2"):
+                st.html(f'{theme.chip("removed", "Saved answers cleared")}')
+                if st.button("Send to ForgetCheck again", key="g_v2", type="primary", width="stretch",
+                             disabled=not S.get("asked_cleared")):
+                    from forgetcheck.verifier.engine import verify
+                    with st.spinner("ForgetCheck is asking the assistant its fixed questions (about a minute)…"):
+                        verify(con, RID, S["cleared"])
+                    S["v2"] = S["cleared"]
+                    st.rerun()
+            else:
+                st.html(f'{theme.chip("removed", "All steps done")}')
+                if st.button("Start again", key="g_again", width="stretch"):
+                    st.session_state.pop("guide", None)
+                    st.rerun()
 
     with left:
         st.subheader("Clinical assistant")
+        st.caption("A clinician asks; the assistant answers from the library or from its saved answers.")
         show_chat(chat, old, new)
         pending = S.pop("pending", None)
         if pending:
-            with st.chat_message("assistant", avatar="🤖"), st.spinner("Thinking…"):
+            with st.chat_message("assistant", avatar=":material/smart_toy:"), st.spinner("Thinking…"):
                 from forgetcheck.serving.assistant import answer
                 ans = answer(con, pending, "T-v1").model_dump()
             ans["role"] = "assistant"
@@ -214,7 +216,7 @@ with closing(connect()) as con:
             st.caption(hint)
         typed = None
         for i, q in enumerate(picks):
-            if st.button(q, key=f"g_pick_{len(chat)}_{i}", icon="💬"):
+            if st.button(q, key=f"g_pick_{len(chat)}_{i}", icon=":material/chat_bubble:"):
                 typed = q
         typed = st.chat_input("Ask the assistant", key="g_chat", disabled="setup" not in S) or typed
         if typed:
