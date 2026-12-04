@@ -477,3 +477,8 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - **Tests before pushing:** 120 pass, 1 fail. The failure is the old test_dashboard_verification_renders_mlite_and_evidence_fallback, which also fails at HEAD.
 - **Not in git, by design (.gitignore):** data/ (including demo_snapshot.db) and artifacts/. The teammate needs these shared separately to run the demo. start_demo.bat still contains this machine's paths.
 - **Next:** UI changes, done with the owner.
+
+## 2026-12-04 — main moved forward to the demo (owner's request)
+- **What:** at the owner's request, origin/main was moved forward from 3c102a2 to 33f8818, the same commit as demo-redesign. This was a clean forward move; nothing on main was rewritten. The teammate can now pull main to get the code.
+- **To run the demo, the teammate also needs** data/ (demo_snapshot.db, images) and the model artifacts. Both are kept out of git under rule 1 (no patient text in git) and must be shared separately.
+- **Next:** UI changes.
