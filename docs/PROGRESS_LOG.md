@@ -482,3 +482,14 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - **What:** at the owner's request, origin/main was moved forward from 3c102a2 to 33f8818, the same commit as demo-redesign. This was a clean forward move; nothing on main was rewritten. The teammate can now pull main to get the code.
 - **To run the demo, the teammate also needs** data/ (demo_snapshot.db, images) and the model artifacts. Both are kept out of git under rule 1 (no patient text in git) and must be shared separately.
 - **Next:** UI changes.
+
+## 2026-12-04 — Demo data handed over on Drive
+- **Where:** Drive folder forgetcheck/demo_handover_2026-12-04.
+- **Contents:**
+  - forgetcheck_data.zip (7.7 MB: both databases, scan images, subset_v1.jsonl)
+  - forgetcheck_artifacts.zip (297 MB: artifacts/runs, as used by the demo)
+  - HOW_TO_RUN.txt (clone main, unzip into the repo root, install, set FC_DB, run Streamlit)
+- **Checksums (SHA-256):** recorded in HOW_TO_RUN.txt.
+- **Failed attempt:** uploading through the Drive connector was refused because of its ~7 MB limit. The files were instead copied into the Google Drive for Desktop synced folder (G:\My Drive), which uploads them.
+- **Checked:** every local artifacts/runs file already exists in Drive forgetcheck/runs, which also holds 52 extra files. The zip gives the teammate exactly the set the demo uses.
+- **Next:** the owner shares the folder with the teammate; then the UI changes.
