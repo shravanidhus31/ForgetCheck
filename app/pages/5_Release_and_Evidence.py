@@ -15,7 +15,7 @@ from forgetcheck.verifier.engine import latest_verdict
 def show_release(con, request, verdict):
     st.subheader("Release gate")
     verdict_chip(verdict)
-    st.write(f"Decision from stored verdict (LIVE): **{decide(verdict).value.upper()}**")
+    st.write(f"Gate decision (computed now from the stored verdict): **{decide(verdict).value.upper()}**")
     if not request.authority_ok:
         st.info("Intake blocked this request.")
     if st.button("Apply stored-verdict decision", type="primary", disabled=not request.authority_ok):
@@ -54,7 +54,7 @@ def show_regression(con, candidate):
         if failures:
             with st.expander("Stored regression failures"):
                 st.dataframe(failures, hide_index=True)
-        target = safe_rollback_target(con)
+        target = safe_rollback_target(con, same_track_as=candidate)
         st.text(f"Safe rollback target (LIVE): {target or 'No eligible release'}")
 
 
@@ -81,7 +81,8 @@ def show_certificate(con, request_id, candidate):
         st.download_button("Download JSON", cert.model_dump_json(indent=2), f"{request_id}-certificate.json",
                            mime="application/json")
 
-st.title("Release & Evidence")
+from app import theme
+theme.page('Release & certificates', "a", 'The gate applies the stored verdict; certificates are hash-chained and state their limits.')
 with closing(connect()) as con:
     request = select_request(con, "release_request")
     if request is not None:

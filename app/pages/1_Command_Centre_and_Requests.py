@@ -80,7 +80,8 @@ def _render_recent(con) -> None:
                 verdict_chip(verdict)
 
 
-st.title("Command Centre & Requests")
+from app import theme
+theme.page('Command centre', "a", '')
 overview = st.container(border=True)
 with closing(connect()) as con:
     _render_intake(con)

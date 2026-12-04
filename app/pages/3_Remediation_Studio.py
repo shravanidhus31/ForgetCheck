@@ -72,7 +72,8 @@ def show_candidates(con, request):
             st.success("Verification stored (LIVE). Open Verification Centre to inspect the evidence.")
             verdict_chip(verdict)
 
-st.title("Remediation Studio")
+from app import theme
+theme.page('Remediation studio', "a", '')
 with closing(connect()) as con:
     request = select_request(con, "studio_request")
     if request is not None:

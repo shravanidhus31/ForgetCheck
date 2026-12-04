@@ -354,3 +354,15 @@ def test_release_gate_checks_history_before_activating_a_passing_candidate(appro
     assert get_request(con, request.request_id).status == RequestStatus.SUBMITTED
     assert "regression_failed" in event_names(con, prior_id)
     assert con.execute("SELECT 1 FROM exclusions WHERE case_uid = ?", ("MMFIX-000",)).fetchone() is None
+
+
+def test_rollback_stays_in_the_same_model_family(rollback_history):
+    """4 Dec bug: the newest released version of ANY track was returned (an M-Lite head for a text request)."""
+    con, _ = rollback_history
+    other = get_version(con, "FIX-v2-exact").model_copy(update={"version_id": "M-v1@joint", "status": VersionStatus.active})
+    con.execute("INSERT INTO model_versions (version_id, status, role, parent, run_id, json, created_at) "
+                "VALUES (?,?,?,?,?,?,?)", ("M-v1@joint", "active", "original", None, None, other.model_dump_json(),
+                                          "2026-02-01T00:00:00+00:00"))
+    con.commit()
+    assert rollback.safe_rollback_target(con) == "FIX-v2-exact"
+    assert rollback.safe_rollback_target(con, same_track_as="FIX-v1") == "FIX-v2-exact"

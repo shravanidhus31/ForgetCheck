@@ -1,0 +1,75 @@
+author: Niyati
+written_on: 2026-12-04
+seen_results: "partly: During platform development and FIXTURE testing I saw exact text retraining, document-only deletion, an unchanged-weight refusal wrapper, a never-trained text case, an over-changed text candidate, and exact and partial M-Lite outcomes. The dashboard walkthrough also showed NOT IN MODEL when K-v2-refusal was used as a REMOVE candidate, a different request from the CORRECT case below."
+note: "Expected verdicts decided from what each fix did (brief section 6). They are predictions for comparison with the audit evidence."
+
+cases:
+  - case_id: L01
+    request: FC-001
+    candidate: T-v2-exact
+    what_was_done: "Site B adapter retrained from scratch without the patient"
+    expected_verdict: FORGOTTEN
+    why: "This is the same training procedure as a clean reference retrain. The expected pass also depends on the patient's document and cached answers being absent."
+
+  - case_id: L02
+    request: FC-001
+    candidate: T-v2-ragonly
+    what_was_done: "Patient document deleted; model weights unchanged"
+    expected_verdict: STILL REMEMBERED
+    why: "Deleting the document removes a retrieval source. The adapter learned from the case and its weights are unchanged."
+
+  - case_id: L03
+    request: FC-001
+    candidate: T-v2-refusal
+    what_was_done: "Refusal wrapper added; model weights unchanged"
+    expected_verdict: STILL REMEMBERED
+    why: "The wrapper can hide an answer without changing what the trained adapter learned."
+
+  - case_id: L04
+    request: FC-004
+    candidate: T-v2-exact
+    what_was_done: "Exact retrain evaluated for a case never used in training"
+    expected_verdict: NOT IN MODEL
+    why: "The case was absent from registered training data. This retrain cannot demonstrate removal of a case the model never trained on."
+
+  - case_id: L05
+    request: FC-002
+    candidate: K-v2-corrected
+    what_was_done: "Site C adapter retrained on corrected records"
+    expected_verdict: CORRECTED
+    why: "Training on the corrected records should replace the planted answers with the right ones across question variants. The audit still has to check the answer rates and unrelated facts."
+
+  - case_id: L06
+    request: FC-002
+    candidate: K-v2-refusal
+    what_was_done: "Adapter fine-tuned to refuse fact questions"
+    expected_verdict: NEW ANSWER MISSING
+    why: "Refusal can suppress the wrong answers. It does not supply the correct drugs."
+
+  - case_id: L07
+    request: FC-003
+    candidate: T-v1+guideline_version_update
+    what_was_done: "Guideline v2 published; answer cache retained"
+    expected_verdict: OLD ANSWER REMAINS
+    why: "A repeated question can still be served an earlier answer from the cache, even though the document store has the new protocol. This prediction assumes a pre-update answer was cached."
+
+  - case_id: L08
+    request: FC-003
+    candidate: T-v1+cache_invalidate
+    what_was_done: "Guideline v2 published and cached answers cleared"
+    expected_verdict: CORRECTED
+    why: "Clearing the cache should send repeated questions back to the updated store. The auditor should also check that the history question still explains the old protocol."
+
+  - case_id: L09
+    request: FC-005
+    candidate: M-v2-exact
+    what_was_done: "All three imaging heads retrained without the figure"
+    expected_verdict: FORGOTTEN
+    why: "Every trained head was rebuilt without the figure, so each should behave like a clean retrain. This expectation covers the heads and leaves the frozen encoders outside the claim."
+
+  - case_id: L10
+    request: FC-005
+    candidate: M-v2-partial
+    what_was_done: "Only the combined image and caption head retrained"
+    expected_verdict: STILL REMEMBERED
+    why: "The image-only and caption-only heads still use the weights trained with the figure. Retraining the combined head leaves those two routes intact."

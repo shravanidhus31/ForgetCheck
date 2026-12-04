@@ -72,7 +72,8 @@ def show_verification(con, request_id, candidate):
                 st.info(f"{label} is unavailable. Showing the stored checks.")
                 show_checks(evidence)
 
-st.title("Verification Centre")
+from app import theme
+theme.page('Verification centre', "a", 'Is the fix good enough to release? Stored evidence, verdicts and charts.')
 with closing(connect()) as con:
     request = select_request(con, "verification_request")
     if request is not None:

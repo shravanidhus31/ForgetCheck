@@ -270,11 +270,13 @@ def test_dashboard_lab_runs_configured_cases_and_preserves_verdicts(con, monkeyp
          "candidate": "FIX-v2-exact", "expected_verdict": "FORGOTTEN"},
     ]), encoding="utf-8")
     app.run()
-    click_button(app, "Run challenge lab")
     assert not app.exception
-    row = app.dataframe[0].value.iloc[0]
-    assert row["Expected"] == row["ForgetCheck"] == "FORGOTTEN"
-    assert row["Match"]
+    click_button(app, "Check")
+    assert not app.exception
+    body = " ".join(element.proto.body for element in app.get("html"))
+    assert "ForgetCheck decided" in body and "Forgotten (by our criteria)" in body
+    assert "Agrees with the answer key." in body
+    assert "1 of 1 fixes checked." in body
     assert con.execute("SELECT 1 FROM verdicts").fetchone() is None
 
 

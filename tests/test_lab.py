@@ -59,5 +59,26 @@ def test_lab_rows_come_from_live_verification(con, tmp_path):
     assert con.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0] == 0     # the lab never writes verdicts
 
 
+def test_sandbox_case_checks_a_copy_and_never_writes_the_source(con, tmp_path, monkeypatch):
+    import hashlib
+
+    from forgetcheck.lab.runner import sandbox_case
+    monkeypatch.setenv("FC_DB", str(tmp_path / "l.db"))      # no snapshot beside it: the given connection is copied
+    src = tmp_path / "l.db"
+    before = hashlib.sha256(src.read_bytes()).hexdigest()
+    tmp = Path(__import__("tempfile").gettempdir())
+    copies = set(tmp.glob("fc_lab_*.db"))
+    row = sandbox_case(con, {"case_id": "S1", "request": "FC-001", "candidate": "FIX-v2-refusal",
+                             "expected_verdict": "STILL REMEMBERED"})
+    assert row["forgetcheck"] == "STILL REMEMBERED" and row["release"] == "block" and row["match"]
+    assert row["actions"] and row["actions"][0].startswith("refusal_wrapper")    # applied to the copy only
+    assert row["plain_answer"] == "FORGOTTEN"                                     # the simple check is fooled
+    assert hashlib.sha256(src.read_bytes()).hexdigest() == before
+    assert con.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0] == 0
+    assert set(tmp.glob("fc_lab_*.db")) == copies                                 # the copy is deleted
+    missing = sandbox_case(con, {"case_id": "S2", "request": "FC-002", "candidate": "K-v2-corrected"})
+    assert missing["forgetcheck"] is None and missing["note"].startswith("pending")
+
+
 def test_missing_case_list_gives_empty_lab(con, tmp_path):
     assert run_lab(con, tmp_path / "none.yaml") == []

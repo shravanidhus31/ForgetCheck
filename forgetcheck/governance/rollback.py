@@ -10,8 +10,21 @@ from forgetcheck.verifier.data import trained_case_uids
 from forgetcheck.verifier.engine import get_request
 
 
-def safe_rollback_target(con) -> str | None:
-    """Find the newest released version with complete, exclusion-free training lineage."""
+def _track(version: ModelVersion) -> tuple:
+    """Versions are interchangeable only within one model family, named by the version-id prefix
+    (T = text removal track, K = correction track, M = M-Lite; a base version such as T-base belongs to its
+    family). A per-head M-Lite version (id contains '@') only replaces another per-head version.
+    Base model alone is not enough: T and K share Llama-3.2-1B."""
+    return version.version_id.split("-")[0], "@" in version.version_id
+
+
+def safe_rollback_target(con, same_track_as: str | None = None) -> str | None:
+    """Find the newest released version with complete, exclusion-free training lineage, in the same model
+    family as `same_track_as` (default: the active version). Fix 4 Dec: without the family filter the newest
+    released version of ANY track was returned (e.g. an M-Lite head for a text request)."""
+    ref_id = same_track_as or kv_get(con, "active_version")
+    ref_row = con.execute("SELECT json FROM model_versions WHERE version_id = ?", (ref_id,)).fetchone() if ref_id else None
+    ref_track = _track(ModelVersion.model_validate_json(ref_row["json"])) if ref_row else None
     excluded = {row["case_uid"] for row in con.execute("SELECT case_uid FROM exclusions")}
     usable_adapters = {
         row["adapter_id"] for row in con.execute(
@@ -26,6 +39,8 @@ def safe_rollback_target(con) -> str | None:
     )
     for row in rows:
         version = ModelVersion.model_validate_json(row["json"])
+        if ref_track is not None and _track(version) != ref_track:
+            continue
         if usable_adapters.issuperset(version.adapters.values()) and excluded.isdisjoint(
             trained_case_uids(con, version)
         ):

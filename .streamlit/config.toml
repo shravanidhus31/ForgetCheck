@@ -1,0 +1,16 @@
+# ForgetCheck demo look: lavender canvas, indigo actions, white sidebar (see app/theme.py for the full CSS).
+[theme]
+base = "light"
+primaryColor = "#5b5fd9"
+backgroundColor = "#f3f6fc"
+secondaryBackgroundColor = "#eef1f8"
+textColor = "#151b28"
+baseRadius = "medium"
+borderColor = "#e4e8f1"
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f6fc"
+
+[client]
+toolbarMode = "viewer"

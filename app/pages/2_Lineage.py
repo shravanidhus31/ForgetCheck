@@ -52,7 +52,8 @@ def show_target(con, target_id):
     else:
         st.caption("No matching document versions.")
 
-st.title("Lineage")
+from app import theme
+theme.page('Lineage graph', "a", '')
 with closing(connect()) as con:
     request = select_request(con, "lineage_request")
     if request is not None and request.target_ids:
