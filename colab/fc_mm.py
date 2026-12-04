@@ -165,11 +165,12 @@ def flatten_cases(cases):
 
 def eligible_cases(meta, cases, labels, min_year: int = 2024) -> tuple[list[dict], dict]:
     """Rule steps before images: 2024+, non-empty narrative, one case per article, non-ND licence,
-    one image (first file_id) per case, image_type present. Accepts the flat and the nested (v3.0.1) layouts."""
+    one image per case (the first by file NAME, column `file`; `file_id` is only a row key), image_type present.
+    Accepts the flat and the nested (v3.0.1) layouts."""
     meta, cases = flatten_meta(meta), flatten_cases(cases)
     _need(meta, ["article_id", "year"], "metadata.parquet")
     _need(cases, ["article_id", "case_id", "case_text"], "cases.parquet")
-    _need(labels, ["file_id", "patient_id", "license", "image_type"], "captions_and_labels.csv")
+    _need(labels, ["file_id", "file", "patient_id", "license", "image_type"], "captions_and_labels.csv")
     counts = {"cases_total": int(len(cases)), "images_total": int(len(labels))}
     years = dict(zip(meta["article_id"].astype(str), meta["year"]))
     def _pmid(v) -> str:                      # pandas turns PMIDs into floats when some are missing
@@ -198,39 +199,52 @@ def eligible_cases(meta, cases, labels, min_year: int = 2024) -> tuple[list[dict
     counts["cases_2024plus_one_per_article"] = len(keep)
     nd = re.compile(r"\bND\b", re.I)
     chosen = {}
-    for r in labels.sort_values("file_id").itertuples(index=False):
+    for r in labels.sort_values("file").itertuples(index=False):      # rules: first image file by file name
         pid = str(r.patient_id)
         if pid not in keep or pid in chosen:
             continue
         lic = str(r.license or "")
-        if nd.search(lic) or r.image_type is None or str(r.image_type) in ("", "nan"):
+        fname = str(r.file or "").strip()
+        if nd.search(lic) or r.image_type is None or str(r.image_type) in ("", "nan") or fname in ("", "nan"):
             continue
-        chosen[pid] = dict(keep[pid], file_id=str(r.file_id), license=lic, image_type=str(r.image_type))
+        chosen[pid] = dict(keep[pid], file_id=str(r.file_id), file=fname, license=lic, image_type=str(r.image_type))
     counts["with_non_nd_labelled_image"] = len(chosen)
     return [chosen[k] for k in sorted(chosen)], counts
 
 
 def fetch_images(cands: list[dict], vm_dir: str, keep_zips: bool = False) -> dict[str, str]:
-    """Download each image zip, extract only the files we need, delete the zip. Returns file_id -> path."""
-    want = {c["file_id"] for c in cands}
-    want_stem = {os.path.splitext(f)[0]: f for f in want}
+    """Download each image zip, extract only the files we need, delete the zip. Returns file NAME -> local path.
+
+    The labels table names each image in `file` (e.g. PMC10000323_..._undivided_1_1.jpg); inside the zips it sits at
+    f"{file[:4]}/{file[:5]}/<name>" and v3.0.1 stores it as .webp, so files are matched on the name without its
+    extension. Fails loudly if a zip yields nothing for files that belong to it."""
+    stem = lambda f: os.path.splitext(os.path.basename(f))[0]
+    want = {stem(c["file"]): c["file"] for c in cands}
     out_dir = os.path.join(vm_dir, "images")
     os.makedirs(out_dir, exist_ok=True)
     found: dict[str, str] = {}
     for z in IMAGE_ZIPS:
+        expected = sum(1 for f in want.values() if f[:4] == z[:-4])   # PMC1.zip holds the files starting "PMC1"
+        if not expected:
+            continue
         zp = download(z, vm_dir)
+        before = len(found)
         with zipfile.ZipFile(zp) as zf:
             for member in zf.namelist():
-                base = os.path.basename(member)
-                fid = base if base in want else want_stem.get(os.path.splitext(base)[0])
-                if fid and fid not in found:
-                    dest = os.path.join(out_dir, base)
+                if member.endswith("/"):
+                    continue
+                f = want.get(stem(member))
+                if f and f not in found:
+                    dest = os.path.join(out_dir, os.path.basename(member))
                     with zf.open(member) as src, open(dest, "wb") as dst:
                         dst.write(src.read())
-                    found[fid] = dest
+                    found[f] = dest
         if not keep_zips:
             os.remove(zp)
-        print(f"{z}: {len(found)}/{len(want)} images found so far")
+        print(f"{z}: {len(found) - before}/{expected} wanted images found; {len(found)}/{len(want)} so far")
+        if len(found) == before:
+            raise RuntimeError(f"{z}: none of the {expected} wanted images matched a file in the zip; "
+                               "check the `file` names against the zip members")
     return found
 
 

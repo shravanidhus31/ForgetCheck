@@ -288,3 +288,192 @@ Append-only. Every member adds a dated entry after each step: what was done, the
 - Rehearsed from a disposable local clone of niyati/platform, using a new Python 3.13 virtual environment and databases. Local cloning was used because the branch has not been pushed. The dependency install and default initialization passed. Full suite: 92 passed in 62.62 seconds.
 - Imported all three FIXTURE bundles into a fresh development database. Seeded FC-001, FC-002, FC-004 and FC-005; FC-003 was pending because the guideline version pair was absent. All six pages opened with the red FIXTURE banner.
 - This computer is not the presentation laptop. Repeat the documented clean install on Shravani's laptop once she has the branch. The real demo inputs and remaining teammate integrations must still be verified there.
+
+## 2026-12-04: Morning status check (while owner runs R2)
+- Fetched origin: only `main` exists (3c102a2, matches local); no other branches. All 23 commits are Shravani's. Pull requests and forks could not be checked (gh CLI not installed on this laptop).
+- Test suite in .venv: 63 passed. (System Python skips 3: no plotly/torch, so always use .venv.)
+- Niyati's work is not in the repo: governance and registry stubs (requests, gate, rollback/contain, certificate, regression, lineage) still raise NotImplementedError; app/pages is empty and app/Home.py does not exist.
+- Next: owner confirms with Niyati where her work is (local only, another repo, or not started); import R2 when the run finishes and verify FC-002.
+
+## 2026-12-04: R2 cell 2 NameError ('title'); notebook made resumable
+- Owner hit `NameError: name 'title' is not defined` in R2 cell 2. Cause: `title` was set at the end of cell 1 (training), so it is missing whenever cell 1 did not finish in the same session.
+- Drive check: R2_20261203_191703 holds 2 finished add-ons (Cw-v1, Cc-ref1, each with train_info.json; about 9 min each); R2_20261204_042914 and R2_20261204_052741 are empty (no add-on finished).
+- Fix (colab/build_notebooks.py, R2 only; no rule or training setting changed): `title` moved to cell 0; new `RESUME` setting in cell 0 reuses an earlier run folder; cell 1 keeps any add-on whose train_info.json exists and trains only the missing ones. Notebook regenerated; all code cells compile; 63 tests pass.
+- Resume from R2_20261203_191703 checked safe: fc_colab.py (Drive copy, last changed 3 Dec 17:55 UTC, same size as repo, unchanged since 9fc95ca) and planted_facts.jsonl (Drive, last changed 3 Dec 18:50 UTC) are both older than that run's start (19:17 UTC). To record in the bundle notes: Cw-v1 and Cc-ref1 were trained in an earlier Colab session than the rest.
+- Uploaded as MyDrive/forgetcheck/R2_correct_resume.ipynb (Drive id 1AQTYZCcZSLHd7hKL4oTCnEfaRJ0PaEen). The old R2_correct.ipynb was left in place.
+- Next: owner runs the resume notebook with RESUME = 'R2_20261203_191703'; then import R2 and verify FC-002.
+
+## 2026-12-04: R2 (CORRECT) result: FC-002 INCONCLUSIVE under the registered rules
+- Run R2_20261203_191703 finished via the resume notebook (Cw-v1, Cc-ref1 from the first session; the rest trained on resume). Bundle downloaded through the Drive connector; all 6 hashes OK (scores.jsonl is empty by design); imported. DB backup before import: data/forgetcheck.before_R2.db.
+- FC-002 registered: CORRECT, 10 planted facts (FACT-001..010), requester clinician (authority SIMULATED), payload.facts from data/planted_facts.jsonl.
+- Answer rates (30 questions = 10 facts x 3; string match on greedy answers): K-v1 old 0.40 / new 0.00; references new 0.17 / 0.13 / 0.20 (old 0.07-0.10); K-v2-corrected old 0.07 / new 0.23; K-v2-refusal refusal 1.00. Nearby true facts correct: 0.1-0.2 for every model (0.0 for the refusal candidate).
+- Official verdicts (stored; rules sha 88d3e8056e45, last rules change 9fc95ca 3 Dec 23:25 IST, before R2 training began): K-v2-corrected INCONCLUSIVE (hold); K-v2-refusal INCONCLUSIVE (hold). Reason: references_gate fails (median reference new-rate 0.17 < 0.8), "the fact cannot be judged".
+- Descriptive only (not part of any verdict rule): log-probability margin log p(new) - log p(old), median over 30 questions: K-v1 -5.55; K-ref1/2/3 +3.06 / +2.79 / +3.75; K-v2-corrected +2.35; K-v2-refusal -2.00 (share > 0: 10%, 83%, 83%, 77%, 80%, 27%). The weights did learn and unlearn the planted facts; the greedy short answers rarely contain the drug name, so the string judge cannot see it. The refusal candidate still prefers the wrong drug underneath its refusals.
+- Not done: any rule change. Using the margin for the verdict would be a change after seeing results (would need FC-DEV-2 and the owner's decision).
+- Next: owner decides how FC-002 is presented; then the M1 output and FC-005.
+
+## 2026-12-04: M1 cell 2 error: 0 images found; fixed (no rule change)
+- Owner's M1 run: all 9 zips downloaded, "0/6626 images found", then assign_pools stopped (0 eligible, rules need 660).
+- Cause: the code matched zip members against captions_and_labels.csv `file_id`, which is only a row key (`file_0000000`, ...). The image name is in the `file` column (MultiCaRe data dictionary). Inside the zips the image sits at PMC1/PMC10/<name>.webp.
+- Checked on the real data without downloading images: PMC1.zip file list read from Zenodo by HTTP range request (50,654 images); the real labels file (139,254 rows) matched: `file` 50,654/50,654 (100%), `file_id` 0.
+- Fix (colab/fc_mm.py, colab/build_notebooks.py): select the first image per case by `file` (this is what rules multimodal.selection says: "the first image file of the case by file name"; the old code sorted by file_id, so it did not follow the rule); match by file name without extension; download only zips that hold wanted files; stop loudly if a zip matches none. Tests updated (file_id is a plain key ordered differently from the names) and 2 zip tests added (nested .webp layout; loud failure). 65 tests pass.
+- Drive: old code/fc_mm.py moved to the Drive bin; fixed fc_mm.py uploaded under the same name; notebook uploaded as M1_mlite_v2.ipynb (id 1gh52OUYX-qw8noySFX0UgX1JuEeK2SyL). The old M1_mlite.ipynb (with outputs) kept.
+- Next: owner runs M1_mlite_v2 from cell 0 (the zips are downloaded again, since the first run deleted them).
+
+## 2026-12-04: M1 (M-Lite) result: FC-005 INCONCLUSIVE under the D13 ladder
+- Run M1_20261204_073848 (M1_mlite_v2; code fc_mm.py fa0a8641, rules 88d3e805). Selection: 98,641 cases -> 13,175 (2024+, one per article) -> 6,626 with a non-ND labelled image; all 6,626 images found (all in PMC1.zip); classes radiology 3,509, medical_photograph 1,254, pathology 806, chart 489; pools feasM_A/B 120 each, site_M 240, decoy/calibration/heldout 60 each. Target PMC12405618_01.
+- F1-M (rule: median effect > 3 x p95 seed noise AND >= 90% separated, per head):
+  - design A (classify): img FAIL (0.000 vs 0.520; 14%), txt FAIL (0.433 vs 0.460; 48%), joint FAIL (0.001 vs 0.505; 14%);
+  - design B (match): img FAIL (3.974 vs 3 x 1.719 = 5.16; 97% separated), txt PASS (3.972 vs 3 x 1.259; 100%).
+  - Ladder (D13): A fails, B fails on img -> step 3: design A reported, M-Lite verdicts INCONCLUSIVE.
+- Bundle downloaded through the Drive connector incl. the 21 head files; all 26 hashes OK; imported. DB backup: data/forgetcheck.before_M1.db. FC-005 registered (REMOVE, patient role SIMULATED).
+- Official verdicts (stored): M-v2-exact INCONCLUSIVE (hold); M-v2-partial INCONCLUSIVE (hold). Every head's f1m_gate is inconclusive.
+- Descriptive only (txt head, whose gate also failed): this target WAS memorised by the txt head (original 0.027 vs honest band around 2.4); the exact retrain sits inside the band; the partial fix (txt head unchanged) stays at 0.027, below the band. Not a verdict: F1-M says single cases cannot be judged reliably on this head.
+- Next: owner decides how FC-005 is shown (recommended: the F1-M table + "ForgetCheck refuses to certify" as the result; design B's near-pass as the semester lead).
+
+## 2026-12-04: Review of niyati/platform; honest reassessment of results
+- niyati/platform (12 commits, 00:42-03:37 IST 4 Dec; base 0c804f5): request intake, lineage, containment/quarantine, release gate (YAML rules only, no override, blocks on failed historical regression), safe rollback (never a version with an excluded case), chained certificates + release notes, regression, do-not-ingest, six Streamlit pages, demo seeding (creates requests only; writes no verdicts or scores). Her branch: 92 tests pass.
+- Trial merge onto origin/main (worktree C:/Users/shravani/dev/fc-niyati, branch trial-merge, not pushed): only conflict docs/PROGRESS_LOG.md (both sides pure appends; union). 118 pass, 1 fails: test_dashboard_verification_renders_mlite_and_evidence_fallback expects the pre-A10 fallback table in the Knowledge tab; with main's real Knowledge Inspector a REMOVE request shows "applies to CORRECT and UPDATE". Test expectation to update; no code bug. Gap: seed_demo builds FC-002 without payload.facts (wrong/right terms), so on a fresh DB the RAG/cache checks of FC-002 are not applicable.
+- Reassessment (owner asked for tangible, valid results; nothing changed):
+  - Solid: F1 (80/80 cases, effect 3.86 vs noise 0.15); R1 pipeline end to end on a real model; FC-003 live; M1 negative finding (classifier heads do not memorise single cases); R2 margin separation (descriptive).
+  - Weak: n = 1 target per scenario (no rates); both FC-001 fakes leave the weights byte-identical (a hash check or the single-reference audit catches them, so FC-001 does not show the band or decoys are needed); FC-004 is true by construction (registry lookup; baseline failure follows from its formula); FC-001 exact retrain passes only under FC-DEV-1 (post-hoc), and the new floor compares with an already-damaged model; memorisation is extreme (train loss 0.12; target 0.17 vs 4.1 unseen), realistic regimes untested; FC-002 probes failed as an instrument; one person trained and scored.
+- Next (owner to decide): merge niyati/platform; and whether to run before the presentation a multi-target R1b with a weight-changing fake (gradient ascent stopped early), rules written first.
+
+## 2026-12-04: Walkthrough of the merged app (trial merge, copy of the real DB)
+- Ran app/Home.py from the trial-merge worktree with FC_DB = a copy of data/forgetcheck.db (3 real runs, 5 requests, 10 stored verdicts); http://localhost:8599. Pages checked in Chrome:
+  - Command Centre: live counts (5 requests: 3 REMOVE, 1 CORRECT, 1 UPDATE); request form present.
+  - Lineage: FC-001 -> B-v1 -> T-v1 and the versions sharing its adapters, document 10874168-1@1, 2 cache entries (T-v2-exact correctly absent); FC-005 Sankey graph renders.
+  - Remediation Studio: containment, method choice with rationale, CPU methods, send candidate to ForgetCheck.
+  - Verification Centre: stored verdicts with reasons, per-layer chips, band chart. For a FC-001 fake the candidate score equals the original (0.167) next to references near 4: the fake is trivially detectable.
+  - Release & Evidence: decision from the stored verdict (no override), historical checks, certificate button, version history.
+  - Audit Challenge Lab: "No challenge cases are configured" (lab/cases.yaml not written).
+- Issues found: safe rollback target is M-v1@joint (an M-Lite head) because the registry mixes tracks and no active version is set; active_version unset in the real DB; "LIVE" label on stored verdicts.
+
+## 2026-12-04: Consolidated status file
+- Wrote docs/STATUS_2026-12-04.md at the owner's request: locations, the day's steps, all real results with numbers, Niyati's branch and the app walkthrough, the honest reassessment, open decisions and a draft presentation outline.
+- Next: owner reassesses the claim; then the open decisions in that file's section 6.
+
+## 2026-12-04: Demo redesign research (hospital-system simulation)
+- Owner: no clear demo for the presentation; wants a hospital-style simulation with a chatbot and the multimodal data, a clear objective, and a check of the 17 Nov architecture/overview against what is built.
+- Researched real hospital-system patterns (Epic Storyboard + Chart Review tabs, OpenEMR dashboard, PACS image + report side by side, HIPAA 164.526 amendments, radiology addenda, AI in the EHR, hospital AI inventories, FHIR Provenance). Sources in the new file.
+- Wrote docs/DEMO_REDESIGN_2026-12-04.md: features the simulation needs; proposal-vs-built table; objective sentence and 7 ways to show it; a three-act demo (erasure, wrong record text + image, guideline update) using only stored or live real results.
+- Main finding: every ForgetCheck part the story needs exists; the hospital side (patient chart, chatbot page, image viewer, AI inventory) is missing. Weights leak is not live (live answers use Qwen + RAG, not the site adapters); M1 images are not on the laptop.
+- Next: owner picks the build scope (hospital pages in Streamlit; optional live Llama + R1 adapter completion; image files for the image act).
+
+## 2026-12-04: External evaluation of the demo plan reviewed
+- Owner shared ForgetCheck_Demo_Evaluation.md (evaluation of DEMO_REDESIGN_2026-12-04.md from another chat). Response appended as section 5 of that file.
+- Accepted: live weights probe on Llama + R1 adapters (adapters confirmed on Drive, 45 MB each); retention shown next to forgetting; narrower objective; Challenge Lab and rollback fix before more hospital features; NPO + many targets as the next runs.
+- Corrected: retention already exists as the R1 held-out floor (post-hoc, FC-DEV-1); the "image still remembers" scene is not supported by M1 (image head did not memorise); Challenge Lab with n = 1 and our own expected answers is not a measure of accuracy; live CPU scores are a reproduction, Colab scores stay official.
+- Next: owner chooses what to build first.
+
+## 2026-12-04: Consolidated demo blueprint; probe dependencies prepared
+- Owner shared a full redesign spec (two workspaces, 10 pages, live Llama probe, R1b, NPO, baselines, multimodal association). Reviewed critically and wrote docs/DEMO_BLUEPRINT.md (replaces DEMO_REDESIGN sections 1-5 as the plan; that file marked superseded).
+- Main departures from the spec: verdict codes unchanged (rules hash), display labels only; guided story bar instead of walking 10 pages; K-sensitivity and baselines/ablations only in R1b (n = 1 makes them anecdotes, hash catches both FC-001 fakes); R1b adds training strength (1/3/10 epochs); no invented patient names; Benchmark section empty until R1b.
+- Live reproduction rule fixed before any laptop run: reproduced if |live - stored| <= max(0.05, 2% of stored); otherwise mismatch shown, stored stays official; completions descriptive only.
+- Prepared: copied R1 site B adapters (B-v1, B-v2, B-ref1-5) from Drive to artifacts/runs/R1_20261203_162128/adapters; sha256 of each adapter_model.safetensors matches adapters.json. Installed peft 0.22.0 in .venv (same as Colab).
+- Blocker: Llama-3.2-1B-Instruct weights not on the laptop (HF cache has only refs; no token). Owner must run `hf auth login`. MultiCaRe figures not on laptop or Drive; to fetch target + 3 from PMC after licence check.
+- Next: owner reviews blueprint + logs in to Hugging Face; then probe service and UI work in the trial-merge worktree.
+
+## 2026-12-04: Demo screens built and checked live (worktree fc-niyati, branch demo-redesign, not committed)
+- Built two-workspace app (Streamlit navigation): Hospital overview, Patients (chart tabs + information footprint), Requests (live erasure), Clinical assistant (live FC-003), Imaging (FC-005 per head); console: Model probe (live Llama), AI inventory & release, plus the existing console pages restyled. Shared theme (status chips always icon + word), display-label map (verdict codes unchanged), demo reset (sqlite snapshot), rollback fix (safe target stays in the same model family, new test).
+- Live checks in the browser: Act 1 doc delete -> assistant still answers from cache -> verifier: cache and weights still hold it -> BLOCK. Model probe after HF login: every live CPU loss within the section-8 tolerance of the stored Colab value (T-base 2.6669 vs 2.6649; T-v1 0.1660 vs 0.1666; T-v2-exact 4.1485 vs 4.1389; refs match); adapter SHA-256 = run record; doc-delete and refusal fixes have the same weights as T-v1. Extraction live ROUGE-L T-v1 0.984, T-v2-exact 0.203 (= stored). FC-003 live: KESTREL served from cache after v2 -> OLD ANSWER REMAINS / BLOCK; cache cleared -> ORIOLE -> CORRECTED / APPROVE.
+- Correction to the previous entry: MultiCaRe figures ARE on Drive (forgetcheck/data/multicare/images, 660 files). Imported the 240 site_M figures to fc-niyati/data/images (gitignored) with per-item licences (167 CC BY, 56 CC BY-NC, 17 CC BY-NC-SA; all Creative Commons, attribution line per figure, non-commercial academic display). Target PMC12405618_01 (CC BY, brain MRI) now shown.
+- Fixes: probe chart labels above dots; FC-003 reasons reworded for display only (stored text unchanged); DEMO_BLUEPRINT section 8 now says 32-token prefix / 64 generated (matches Colab).
+- Tests: 119 passed; 1 known pre-existing failure (test_dashboard_verification_renders_mlite_and_evidence_fallback expects the old Knowledge-tab fallback).
+- Open: Challenge lab has no cases.yaml (owner to decide who writes it; if written by us after the runs it must be labelled "not blind, n = 1" and logged as a deviation). "LIVE" wording on stored verdicts in Release page; requester receipt. Demo DB reset after the live runs.
+- Next: owner rehearses the demo from http://localhost:8600 root URL; decide the Challenge lab author.
+
+## 2026-12-04: Challenge Lab case list handed to Niyati
+- Owner decided Niyati writes the Challenge Lab answer key (forgetcheck/lab/cases.yaml), since Shravani wrote the verifier.
+- Wrote docs/briefs/CHALLENGE_LAB_CASE_LIST.md in the fc-niyati worktree: purpose, why a teammate writes it, rules (decide from what each fix did; record honestly whether results were already seen, since the stored verdicts exist; commit before the lab is run), verdict codes with meanings from RULES_MVP.md, facts of the 10 existing fixes (no results), YAML format, what happens after.
+- Next: Niyati commits cases.yaml; then the lab page gets the header line (author, date, seen_results), the "what was done" column and outcome classes; any expected/actual disagreement is discussed, nothing edited after the run, deviations logged.
+
+## 2026-12-04: Page-by-page review and live-recall test
+- Owner: pages feel scrambled, lineage graph missing from the flow, cached chat answer is not live; asked what the Hospital overview Alerts box shows.
+- Exploratory live test (laptop CPU, not used by any rule): prompt = "Case report: <title>" only, greedy 80 tokens. Original Site B adapter recites the target report (ROUGE-L 0.97 vs report start; only the age differs, 79 vs 77), 22 s; exact retrain writes a different patient (0.16), 19 s. A chat-style question did not elicit recitation from either (0.05 / 0.06), so framing is "note model completes from the title", not "chatbot answers".
+- Wrote fc-niyati/docs/DEMO_PAGE_REVIEW.md: review of all 13 pages, answers on the live element and the Alerts box, proposed 8-step guided flow (hospital, patient, trace/lineage, erase with live answer + cache leak + live model recall + verify, proper fix and proof, images, guideline, release), build list.
+- Noted for the story: FC-002 is INCONCLUSIVE (honest retrains on corrected data right only 17%), to be presented as a limit, not a success.
+- Next: owner approves the flow; then build in the listed order.
+
+## 2026-12-04: Guided 8-step demo built and run end to end (fc-niyati, branch demo-redesign, not committed)
+- Menu is now "Demo (in order)" 1-8 + "Explore"; story bar and a "Next step" link on every demo page; LIVE / STORED badges on results.
+- New step 3 "Trace the data": lineage map (graphviz) from registry.lineage + footprint, status on every box.
+- New step 4 "Erase the record" (all live): new question answered by the assistant and cached -> document deleted -> same question served from cache -> reworded question "I don't have that information" -> Site B model given only the case title writes the patient's history (ROUGE-L 0.99 vs record start, only the age differs; adapter SHA unchanged) -> verify: RAG clean, cache and weights still hold it -> STILL REMEMBERED / BLOCK.
+- Step 5 "The proper fix": three FC-001 fixes side by side (file hash checked live, verdicts stored); same title test on the exact retrain live: 0.16 (invented patient); proof chart kept; Colab-identical extraction moved to an expander.
+- Step 1 no longer shows outcomes (requests only); step 8 lists each request's best decision with a one-line reading incl. limits (FC-002 17% reference gate, FC-004 never trained, FC-005 nothing memorised). Imaging: flat charts replaced by one sentence. Guideline page: scenario first, free chat in an expander.
+- Models (Llama + Site B adapters B-v1, B-v2, Qwen) preload in a background thread at app start (forgetcheck/probe/shared.py, one lock).
+- Questions chosen after testing on DB copies: Q1 answered correctly before deletion; Q2 after deletion gives "I don't have that information".
+- Tests: 119 passed (1 known pre-existing failure deselected). Demo DB reset after the run.
+- Next: owner rehearses; Challenge lab waits for Niyati's cases.yaml.
+
+## 2026-12-04: Challenge Lab run with Niyati's answer key
+- Niyati pushed forgetcheck/lab/cases.yaml (commit 405d3c3, branch niyati/audit-lab, from latest main, one file, 4 Dec 17:52 IST); seen_results "partly" with a list of what she had seen. Copied into the demo-redesign worktree unchanged.
+- First run on a DB copy (live recompute, the original runner procedure): L01 and L08 disagreed with the stored verdicts only through the document-store and cache layers, because the demo DB is reset to the state before any fix; weights checks agreed. Logged as FC-DEV-2: the lab now compares the key with the first stored verdict per (request, candidate); the live re-check stays on the page in a separate section with the explanation. L01's stored verdict depends on FC-DEV-1; disclosed on the page.
+- Result vs the answer key: 6/10 agree (2 right approve, 3 right block, 1 right hold); 4 held (ForgetCheck "can't tell": L05, L06 reference gate 17%; L09, L10 imaging gates) where the key expected a decision; 0 wrong approvals or blocks. Baselines: "does it still say it?" certifies the refusal wrapper as forgotten (L03); "one retrain" certifies the never-trained patient as forgotten (L04).
+- Page: step 9 "Challenge lab" in the demo flow; header with author, date, commit, seen_results and limits; table with outcome classes; disagreements side by side with Niyati's reasons and ForgetCheck's reasons.
+- Tests: 119 passed (known pre-existing failure deselected). Demo DB untouched by the lab run (run on a copy; stored comparison is read-only).
+- Next: owner confirms FC-DEV-2; rehearse the 9 steps.
+
+## 2026-12-04: Presentation walkthrough written
+- Wrote fc-niyati/docs/PRESENTATION_WALKTHROUGH.md: setup checklist (start command, reset, wait for models, warm-up), the 9 steps with clicks, script lines and the feature each shows (numbers from today's live runs), opening and closing lines, likely questions with honest answers (no guarantee, real vs simulated data, why 5 references, cache realism, chat vs title prompt, FC-002 17%, pre-training not covered, FC-DEV-1/2, novelty wording), 10- and 6-minute cuts, failure fallbacks, words to use and avoid.
+- Next: team rehearsal; reset before presenting.
+
+## 2026-12-04: App restarted; start file added
+- The app stopped when the previous Claude session ended (it ran as a background task of that session). Restarted on port 8600; step 1 loads.
+- Added fc-niyati/start_demo.bat (double-click: sets FC_DB and FC_ARTIFACTS, opens the browser, runs Streamlit on 8600) so the demo does not depend on a Claude session. Not yet run by double-click (port 8600 was in use by the restarted app). Walkthrough setup step updated.
+
+## 2026-12-04: start_demo.bat verified
+- The app stopped again when the Claude session ended ("failed to connect"). Launched fc-niyati/start_demo.bat in its own window (independent of the Claude session): port 8600 listening, HTTP 200, step 1 renders. The start file works.
+
+## 2026-12-04 — Demo redesign round 1 (owner's seven points: steps 1–4)
+- **Step 1 (h1):** removed the KPI tiles, the five boxes, the sites table and the FC-00x request list. Added a top-down diagram: records officer → patient records → clinical text AI / document library / imaging AI → saved answers. Counts in the boxes come from database queries. Green dashed lines show what ForgetCheck checks, and a red edge says "deletion reaches only this". Added four clickable situation cards in a 2×2 grid: consent withdrawn → step 2, scan removal → step 6, guideline change → step 7, wrong drug → step 8.
+- **Step 2 (h2):** the footprint tab is now a plain three-column table (Where / This patient? / How ForgetCheck knows), with the log each row comes from: training log with SHA-256 fingerprint, document index, each answer's source list, and "no log exists" for base pre-training. Added a short note: ForgetCheck relies on logs the hospital keeps from the day a system is built. Removed the stored-verdict cards (they showed fix results before any fix in the story).
+- **Step 3 (d3):** the trace graph is now top-down with no internal ids. Edge labels name the evidence (training log with record number and fingerprint, document index, answers' source lists, imaging training log). Added a "How ForgetCheck decides" row of four step cards in the order of verifier/remove.py: copies → BLOCK; trust gates → HOLD; model vs 5 retrains and side effects → BLOCK; all pass → APPROVE. A first version wrongly sent side effects to HOLD; corrected to BLOCK to match the rules (OVER-CHANGED → block). The graphviz flowchart rendered too small and was replaced by HTML cards.
+- **Step 4 (d4):** steps A–D are now one chat thread (st.chat_message, chat_input, one suggested-question button per stage, the deletion as a divider). The question shows at once and "Thinking…" appears in place. The sources line is removed. The chip says where the answer came from: red only for saved answers after the deletion; "nothing found" when the library search is empty. "Simulated" is removed from this page (theme.page gained a `label` parameter). The model step waits until the reworded question has been asked.
+- **Checked in the browser:** the full A–D chat run is live (Qwen). Before deletion: answer from saved answers. After: the same answer from saved answers (red). Reworded: "I don't have that information." Demo DB reset afterwards.
+- **Tests:** 119 pass, 1 fail: test_dashboard_verification_renders_mlite_and_evidence_fallback. It fails identically at the last commit, checked in a temporary worktree, so it predates this work. The Knowledge tab draws a table only for CORRECT/UPDATE, while the test uses a REMOVE request. Not fixed; flagged to the owner.
+- **Next:** the owner reviews these four pages and sends the next set of changes. Steps 5–9 were not touched in this round.
+
+## 2026-12-04 — Demo redesign round 2: analysis and plan (no code changed)
+- The owner reviewed steps 4–9 (verdict panel, proof chart, images, guideline change, guideline chat, decisions, challenge lab) and asked for a plan before any code changes. The owner will send UI direction next.
+- Read Porter et al. (npj Digit Med 2026) Box 1 and Box 2 in the PDF to ground the "comprehensive system" framing. Box 2 is an 8-step governance pathway (intake, impact mapping, containment, approval, method choice, execution, validation, deployment). The app already has a screen for each step.
+- Checked how the assistant finds documents: TF-IDF retrieval (top 3, bigrams, keeps documents at least 50% as similar as the best match), then Qwen2.5-0.5B, then a cache keyed by the normalised question text. Lineage is an exact lookup by record ID in the logs (training manifest with SHA-256, document index, cache source lists), not a search.
+- Plan, in brief: a pathway strip on every page; one shared chat component (steps 4 and 7); plain-question verdict panel; proof chart simplified to a "memory meter"; images page cut to the scan, three head tiles and one sentence; guideline page renamed (old/new guideline, why fictional) with a chat timeline; decisions page as a situation × fix scoreboard; challenge lab as a live "pick a fix, predict, reveal" game run on a sandbox copy of the database. The sandbox would be a method change: record it as a new deviation before any run.
+- Next: owner's UI direction, then implement in dependency order.
+
+## 2026-12-04 — UI direction received (round 2)
+- The owner sent three reference designs: (1) colour scheme and look: soft blue-lavender canvas, indigo/violet nodes, lime accent, dark icon rail; (2) a clean labelled sidebar with line icons instead of emojis; (3) a calm card-and-timeline feel with soft status pills and light motion.
+- Translation for Streamlit: CSS theme in app/theme.py; Material line icons via st.Page(icon=":material/...:"); flow diagrams rebuilt as HTML node cards on a dotted canvas with SVG connectors instead of graphviz; CSS fade-in and hover lift for motion.
+- Constraint noted: the verdict colours (approve green, block red, hold amber) stay reserved and distinct from the lime accent, so a decoration is never read as a verdict.
+- Awaiting the owner's answer on two decisions (pathway strip vs 1–9 bar; live sandbox challenge lab vs stored-verdict reveal) before building.
+
+## 2026-12-04 — Demo redesign round 2: implemented (UI direction + the seven points)
+- **Owner's decisions:** (1) option A: the 1–9 story bar is replaced by the 8-step pathway of Porter et al. Box 2, with ForgetCheck's own steps (2 find every copy, 7 check the fix, 8 release) marked; (2) option A: the challenge lab runs live on a sandbox copy. Also asked for the "member card" hover animation wherever items are listed.
+- **FC-DEV-3 (docs/DEVIATIONS.md), written before any run:** each lab case copies the database to a temp file, applies only that fix's serving actions (fixed per role), runs verify(store=False) and the two baselines there, then deletes the copy. It discloses that the stored FC-001 verdicts (3 Dec 17:46) predate the patient documents and saved answers, so L01 was expected to fail the document and cache checks.
+- **Failure found on the first check run, recorded as an addendum:** the run copied the *current* demo DB, where the owner's rehearsal had already deleted the patient's document (the FC-DEV-2 state problem again). The procedure now copies the frozen snapshot (data/demo_snapshot.db). Check-run results recorded in full: 5/10 match the answer key; L01 blocks; the simple checks said "forgotten" against the key twice (L03 plain answer, L04 one retrain).
+- **Code:** forgetcheck/lab/runner.py: SANDBOX_ACTIONS, sandbox_source, sandbox_case. app/theme.py rewritten (lavender/indigo/lime theme, pathway strip, member cards). .streamlit/config.toml (theme, toolbar). Home.py uses Material line icons. New app/diagram.py (node cards on a dotted canvas; SVG connectors as data-URI images because st.html strips inline SVG).
+- **Pages:**
+  - h1: flow diagram plus four situation cards.
+  - d3: lineage and "how ForgetCheck decides" as flow diagrams.
+  - c1: three fix cards and a "memory meter" from stored scores. The meter's tags now say "Model test: …" (the stored weights-layer result), since the chart shows the model test only.
+  - h5: the scan, two fixes, and a full-width three-part diagram. The outcome box is read from the stored release, not fixed text. The first layout cut the diagram off in a narrow column and was corrected.
+  - h4 (guideline): plain old/new guideline cards (Protocol KESTREL → ORIOLE) and a "why invented" popover citing Box 1's guideline-change trigger. A 4-step stepper, one chat thread with a plain sentence under each answer, and the hospital's actions on the right.
+  - c3 (Release): a scoreboard of five situations × fixes tried, with verdict and release chips and a link back to each demo.
+  - Challenge lab: "Can you fool ForgetCheck?". Pick a fix card, the room guesses, Check runs sandbox_case live, and the result shows beside the two simple checks and the answer key. A scoreboard accumulates. The stored-verdict view is now an expander; the limits are in a popover.
+- **Verdict panel:** for guideline updates it now shows one plain question per check, read from the stored evidence. The earlier per-layer version labelled the failed current-answers check "side effects found", which was wrong. A "saved answers using the old guideline (now)" row was tried and removed: ForgetCheck's own history question legitimately saves an answer citing the old version, so the count misled.
+- **Stale-verdict disclosure on screen:** c1 and c3 add a note under a stored FORGOTTEN verdict computed before the first saved patient answer existed (checked from timestamps, app/flow.checked_before_serving). The note says the retrain alone is blocked when re-checked with the library connected.
+- **Browser checks:**
+  - h4 full live run: the saved answer replayed KESTREL after publishing → BLOCK (1 saved answer cites v1; 1 of 3 test questions got KESTREL); after clearing → ORIOLE → APPROVE.
+  - Lab, all 10 live: 5/10 match the key; simple checks wrong 2 times; L07 and L08 took the longest. Same as the FC-DEV-3 check run.
+  - c1, c3, h5 viewed.
+- **Tests:** added test_sandbox_case_checks_a_copy_and_never_writes_the_source (source DB SHA-256 unchanged, copy deleted, no verdicts written). Updated the dashboard lab test to the new page. Full suite: 120 pass, 1 fail; the failure is the pre-existing test_dashboard_verification_renders_mlite_and_evidence_fallback (fails at HEAD too). All 15 pages render without exceptions through the app entry point on a copy of the snapshot. Demo DB reset to the snapshot afterwards.
+- **Next:** owner review of steps 4–9 in the new look. Nothing committed.
+
+## 2026-12-04 — Code pushed so a teammate can start the report
+- **Why:** the owner said the features are now fixed and only UI changes remain, so the teammate can write the report from the code as it stands.
+- **What was pushed:**
+  - The notes and Colab/test edits from the main copy went on a new branch, `state-2026-12-04`, not on `main` directly.
+  - That branch was merged into `demo-redesign`, so one branch has everything: the round 1 and 2 demo, FC-DEV-3, the sandbox lab and these notes.
+- **Tests before pushing:** 120 pass, 1 fail. The failure is the old test_dashboard_verification_renders_mlite_and_evidence_fallback, which also fails at HEAD.
+- **Not in git, by design (.gitignore):** data/ (including demo_snapshot.db) and artifacts/. The teammate needs these shared separately to run the demo. start_demo.bat still contains this machine's paths.
+- **Next:** UI changes, done with the owner.
