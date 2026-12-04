@@ -16,8 +16,10 @@ def tables():
                           "case_id": ["PMC1_01", "PMC1_02", "PMC2_01", "PMC3_01", "PMC4_01"],
                           "case_text": ["a 50-year-old man ...", "second patient ...", "old article", "text", ""],
                           "age": [50, 40, 30, 20, 10], "gender": ["Male", "Female", "Male", "Female", "Male"]})
-    labels = pd.DataFrame({"file_id": ["PMC1_01_b.jpg", "PMC1_01_a.jpg", "PMC1_02_a.jpg", "PMC3_01_a.jpg",
-                                       "PMC2_01_a.jpg"],
+    # file_id is only a row key (MultiCaRe data dictionary); its order differs from the file names on purpose
+    labels = pd.DataFrame({"file_id": ["f1", "f2", "f3", "f4", "f5"],
+                           "file": ["PMC1_01_b.jpg", "PMC1_01_a.jpg", "PMC1_02_a.jpg", "PMC3_01_a.jpg",
+                                    "PMC2_01_a.jpg"],
                            "patient_id": ["PMC1_01", "PMC1_01", "PMC1_02", "PMC3_01", "PMC2_01"],
                            "license": ["CC BY", "CC BY", "CC BY", "CC BY-NC-ND", "CC BY"],
                            "image_type": ["radiology", "radiology", "pathology", "radiology", "radiology"]})
@@ -28,7 +30,8 @@ def test_eligibility_rules():
     cands, counts = fc_mm.eligible_cases(*tables())
     uids = [c["case_uid"] for c in cands]
     assert uids == ["PMC1_01"]                      # PMC1_02: second case of the article; PMC2: 2023;
-    assert cands[0]["file_id"] == "PMC1_01_a.jpg"   # PMC3: ND licence only; PMC4: empty text
+    assert cands[0]["file"] == "PMC1_01_a.jpg"      # first image by file NAME (rules), not by file_id
+    assert cands[0]["file_id"] == "f2"              # PMC3: ND licence only; PMC4: empty text
     assert cands[0]["pmid"] == "11" and cands[0]["year"] == 2024
     assert counts["cases_2024plus_one_per_article"] == 2
 
@@ -73,3 +76,30 @@ def test_year_from_a_date_string():
     assert fc_mm._year_of({"publication_date": "2024-03-07"}) == 2024
     assert fc_mm._year_of({"year": 2025}) == 2025
     assert fc_mm._year_of({}) is None
+
+
+def test_fetch_images_matches_file_names_inside_nested_webp_zips(tmp_path, monkeypatch):
+    """v3.0.1 zips hold PMC1/PMC10/<name>.webp while the labels table names <name>.jpg (checked on Zenodo 4 Dec)."""
+    import zipfile
+    zdir = tmp_path / "vm"
+    zdir.mkdir()
+    with zipfile.ZipFile(zdir / "PMC1.zip", "w") as zf:
+        zf.writestr("PMC1/", "")
+        zf.writestr("PMC1/PMC10/PMC10000323_jbsr-g3_undivided_1_1.webp", b"img-a")
+        zf.writestr("PMC1/PMC10/PMC10999999_other_undivided_1_1.webp", b"not wanted")
+    monkeypatch.setattr(fc_mm, "download", lambda name, d: str(zdir / name))
+    cands = [{"file": "PMC10000323_jbsr-g3_undivided_1_1.jpg"}]
+    found = fc_mm.fetch_images(cands, str(tmp_path / "out"), keep_zips=True)
+    assert list(found) == ["PMC10000323_jbsr-g3_undivided_1_1.jpg"]
+    assert open(found[cands[0]["file"]], "rb").read() == b"img-a"
+
+
+def test_fetch_images_fails_loudly_when_nothing_matches(tmp_path, monkeypatch):
+    import zipfile
+    zdir = tmp_path / "vm"
+    zdir.mkdir()
+    with zipfile.ZipFile(zdir / "PMC1.zip", "w") as zf:
+        zf.writestr("PMC1/PMC10/PMC10999999_other_undivided_1_1.webp", b"x")
+    monkeypatch.setattr(fc_mm, "download", lambda name, d: str(zdir / name))
+    with pytest.raises(RuntimeError, match="none of the 1 wanted images"):
+        fc_mm.fetch_images([{"file": "PMC10000323_a_undivided_1_1.jpg"}], str(tmp_path / "out"), keep_zips=True)

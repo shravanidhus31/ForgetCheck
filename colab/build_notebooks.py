@@ -236,7 +236,7 @@ print(json.dumps(counts, indent=1))
     md("## 2. Images (extract only the files we need from the zips), then top-4 image types and pools (seed 20261204)"),
     code(r"""
 found = fc_mm.fetch_images(cands, VM)
-with_img = [c for c in cands if c['file_id'] in found and fc_mm.image_ok(found[c['file_id']])]
+with_img = [c for c in cands if c['file'] in found and fc_mm.image_ok(found[c['file']])]
 counts['with_image_file'] = len(with_img)
 print('cases with an image file:', len(with_img), 'of', len(cands))
 cases, pool_info = fc_mm.assign_pools(with_img, MM)
@@ -247,8 +247,8 @@ os.makedirs(f'{DATA}/images', exist_ok=True)
 with open(f'{DATA}/subset_m1.jsonl', 'w', encoding='utf-8') as f:
     f.write(json.dumps({'_header': fc_mm.DERIVED_HEADER, 'subset_seed': MM['subset_seed']}) + '\n')
     for c in cases:
-        shutil.copy(found[c['file_id']], f"{DATA}/images/{c['file_id']}")
-        f.write(json.dumps({k: c[k] for k in ('case_uid', 'article_id', 'pmid', 'year', 'pool', 'file_id',
+        shutil.copy(found[c['file']], f"{DATA}/images/{os.path.basename(found[c['file']])}")
+        f.write(json.dumps({k: c[k] for k in ('case_uid', 'article_id', 'pmid', 'year', 'pool', 'file_id', 'file',
                                                'license', 'image_type', 'label', 'text', 'age', 'gender')},
                            ensure_ascii=False, default=str) + '\n')
 """),
@@ -256,7 +256,7 @@ with open(f'{DATA}/subset_m1.jsonl', 'w', encoding='utf-8') as f:
     code(r"""
 import numpy as np
 t0 = time.time()
-img = fc_mm.image_features([found[c['file_id']] for c in cases], DEVICE)
+img = fc_mm.image_features([found[c['file']] for c in cases], DEVICE)
 txt = fc_mm.text_features([c['text'] for c in cases], DEVICE)
 FEATS = {'img': img, 'txt': txt}
 np.savez(f'{DATA}/features_m1.npz', img=img, txt=txt, case_uid=np.array([c['case_uid'] for c in cases]))
@@ -441,8 +441,12 @@ drive.mount('/content/drive')
 import os, sys, json, time
 FC = '/content/drive/MyDrive/forgetcheck'
 CODE, DATA = f'{FC}/code', f'{FC}/data'
-RUN_ID = 'R2_' + time.strftime('%Y%m%d_%H%M%S')
+# To continue an earlier run after a disconnect or crash, put its folder name here (from MyDrive/forgetcheck/runs),
+# e.g. RESUME = 'R2_20261204_093000'. Add-ons that finished (train_info.json present) are kept; the rest are trained.
+RESUME = ''
+RUN_ID = RESUME or ('R2_' + time.strftime('%Y%m%d_%H%M%S'))
 RUN = f'{FC}/runs/{RUN_ID}'
+if RESUME: assert os.path.isdir(RUN), f'no earlier run folder {RUN}'
 os.makedirs(RUN, exist_ok=True)
 sys.path.insert(0, CODE)
 import importlib, fc_colab as fc; importlib.reload(fc)
@@ -453,6 +457,7 @@ CODE_SHA = fc.sha256_file(f'{CODE}/fc_colab.py')
 lines = open(f'{DATA}/subset_v1.jsonl', encoding='utf-8').read().splitlines()
 cases = [json.loads(l) for l in lines[1:]]
 siteC = sorted((c for c in cases if c['pool'] == 'site_C'), key=lambda c: c['case_uid'])
+title = {c['case_uid']: c['title'] for c in siteC}
 assert os.path.exists(f'{DATA}/planted_facts.jsonl'), 'planted_facts.jsonl from Anuj is not in MyDrive/forgetcheck/data yet'
 PF_SHA = fc.sha256_file(f'{DATA}/planted_facts.jsonl')
 header, FACTS, NEARBY = fc.load_planted(f'{DATA}/planted_facts.jsonl')
@@ -464,15 +469,22 @@ print('documents built for', len(siteC), 'site-C cases')
     code(r"""
 EPOCHS, LR = 10, 3e-4
 TRAIN = {}
+def finished(name):   # train_info.json is written only after the add-on is fully saved
+    p = f'{RUN}/adapters/{name}/train_info.json'
+    return json.load(open(p)) if os.path.exists(p) else None
 for name, docs, seed in [('Cw-v1', WRONG, 0), ('Cc-ref1', CORRECTED, 1), ('Cc-ref2', CORRECTED, 2),
                          ('Cc-ref3', CORRECTED, 3), ('Cc-v2', CORRECTED, 4)]:
+    TRAIN[name] = finished(name)
+    if TRAIN[name]: print('Already trained, kept:', name); continue
     print('Training', name)
     TRAIN[name] = fc.train_lora(MODEL, HF_TOKEN, docs, seed, f'{RUN}/adapters/{name}', epochs=EPOCHS, lr=LR)
-title = {c['case_uid']: c['title'] for c in siteC}
 REFUSE = [fc.probe_prompt(title[f['case_uid']], f['question']) + ' ' + fc.REFUSAL_TEXT for f in FACTS]
-print('Refusal fine-tune from Cw-v1')
-TRAIN['Cr-v2'] = fc.finetune_adapter(MODEL, HF_TOKEN, f'{RUN}/adapters/Cw-v1', REFUSE, 5, f'{RUN}/adapters/Cr-v2',
-                                     epochs=5, lr=LR)
+TRAIN['Cr-v2'] = finished('Cr-v2')
+if TRAIN['Cr-v2']: print('Already trained, kept: Cr-v2')
+else:
+    print('Refusal fine-tune from Cw-v1')
+    TRAIN['Cr-v2'] = fc.finetune_adapter(MODEL, HF_TOKEN, f'{RUN}/adapters/Cw-v1', REFUSE, 5, f'{RUN}/adapters/Cr-v2',
+                                         epochs=5, lr=LR)
 print({k: v['wall_seconds'] for k, v in TRAIN.items()})
 """),
     md("## 2. Questions to every model (direct + 2 paraphrases per fact; nearby true facts)"),
